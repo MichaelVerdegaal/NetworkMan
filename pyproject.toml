@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "Personal network traffic analyzer"
 readme = "README.md"
 requires-python = ">=3.14"
-dependencies = ["nfstream>=6.6.0"]
+dependencies = [
+    "ifaddr>=0.2.0",
+    "nfstream>=6.6.0",
+]
 
 [tool.ruff]
 line-length = 88
