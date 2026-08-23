@@ -1,0 +1,32 @@
+[[repos]]
+repo = "https://github.com/astral-sh/ruff-pre-commit"
+rev = "v0.15.17"
+hooks = [
+  # Run the linter.
+  { id = "ruff-check", args = ["--fix"], types_or = ["python", "pyi"] },
+  # Run the formatter.
+  { id = "ruff-format", types_or = ["python", "pyi"] },
+]
+
+[[repos]]
+repo = "https://github.com/hukkin/mdformat"
+rev = "1.0.0"
+hooks = [
+  { id = "mdformat", args = ["--number"], additional_dependencies = [
+    # Zensical/MKDocs plugin for mdformat
+    "mdformat-mkdocs[recommended]",
+  ] },
+]
+
+[[repos]]
+repo = "https://github.com/lycheeverse/lychee.git"
+rev = "v0.15.1"
+hooks = [
+  { id = "lychee", args = [
+    "--no-progress",
+    "--offline",
+    "-f",
+    "compact",
+    "docs",
+  ], pass_filenames = false },
+]
