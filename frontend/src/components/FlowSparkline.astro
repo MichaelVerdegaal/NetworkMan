@@ -1,0 +1,184 @@
+---
+interface Props {
+	end: string;
+	counts: number[];
+}
+
+const { end, counts } = Astro.props;
+const GLYPHS = "▁▂▃▄▅▆▇█";
+const maxCount = Math.max(0, ...counts);
+const activeMinutes = counts.filter((count) => count > 0).length;
+const ariaLabel = `Flows in ${activeMinutes} of the last ${counts.length} minutes, at most ${maxCount} in one minute`;
+
+function glyphForCount(count: number): string {
+	if (count <= 0) return "·";
+	if (maxCount <= 1) return GLYPHS[0] ?? "▁";
+	const index = Math.round((7 * Math.log(count)) / Math.log(maxCount));
+	return GLYPHS[index] ?? "█";
+}
+---
+
+<flow-sparkline
+	data-end={end}
+	data-counts={JSON.stringify(counts)}
+	role="img"
+	aria-label={ariaLabel}
+>
+	<span class="sparkline-viewport" aria-hidden="true">
+		<span class="sparkline-strip">
+			{counts.map((count, index) => (
+				<span class="sparkline-cell" data-current={index === counts.length - 1 ? "" : undefined}>
+					{glyphForCount(count)}
+				</span>
+			))}
+		</span>
+	</span>
+</flow-sparkline>
+
+<script>
+	const MINUTE_MS = 60_000;
+	const LEVELS = "▁▂▃▄▅▆▇█";
+
+	class FlowSparkline extends HTMLElement {
+		private counts: number[] = [];
+		private endTime = 0;
+		private strip: HTMLElement | null = null;
+		private timer: number | undefined;
+
+		connectedCallback(): void {
+			this.strip = this.querySelector(".sparkline-strip");
+			this.counts = this.readCounts();
+			if (this.counts.length === 0) this.counts = Array.from({ length: 60 }, () => 0);
+
+			const initialEnd = Date.parse(this.dataset.end ?? "");
+			this.endTime = this.minuteStart(
+				Number.isFinite(initialEnd) ? initialEnd : Date.now(),
+			);
+			this.renderCells();
+			this.updateAriaLabel();
+			this.timer = window.setInterval(() => this.advanceWindow(), 10_000);
+		}
+
+		disconnectedCallback(): void {
+			if (this.timer !== undefined) window.clearInterval(this.timer);
+			this.timer = undefined;
+		}
+
+		add(recordedAt: string): void {
+			if (this.counts.length === 0 || !this.strip) return;
+			this.advanceWindow();
+
+			const timestamp = Date.parse(recordedAt);
+			if (!Number.isFinite(timestamp)) return;
+			const recordedMinute = this.minuteStart(timestamp);
+			const oldestMinute = this.endTime - (this.counts.length - 1) * MINUTE_MS;
+			const index = Math.floor((recordedMinute - oldestMinute) / MINUTE_MS);
+			if (index < 0 || index >= this.counts.length) return;
+
+			this.counts[index] = (this.counts[index] ?? 0) + 1;
+			this.renderCells();
+		}
+
+		private readCounts(): number[] {
+			try {
+				const value: unknown = JSON.parse(this.dataset.counts ?? "[]");
+				if (!Array.isArray(value)) return [];
+				return value.map((count: unknown) =>
+					typeof count === "number" && Number.isFinite(count) && count > 0
+						? Math.floor(count)
+						: 0,
+				);
+			} catch {
+				return [];
+			}
+		}
+
+		private minuteStart(timestamp: number): number {
+			return Math.floor(timestamp / MINUTE_MS) * MINUTE_MS;
+		}
+
+		private advanceWindow(): void {
+			const currentEnd = this.minuteStart(Date.now());
+			if (currentEnd <= this.endTime) return;
+
+			const minutesPassed = Math.floor((currentEnd - this.endTime) / MINUTE_MS);
+			this.endTime = currentEnd;
+			if (minutesPassed >= this.counts.length) {
+				this.counts = Array.from({ length: this.counts.length }, () => 0);
+			} else {
+				this.counts = [
+					...this.counts.slice(minutesPassed),
+					...Array.from({ length: minutesPassed }, () => 0),
+				];
+			}
+
+			this.renderCells();
+			this.updateAriaLabel();
+		}
+
+		private renderCells(): void {
+			if (!this.strip) return;
+			const maxCount = Math.max(0, ...this.counts);
+			const cells = this.counts.map((count, index) => {
+				const cell = document.createElement("span");
+				cell.className = "sparkline-cell";
+				cell.textContent = this.glyphForCount(count, maxCount);
+				if (index === this.counts.length - 1) cell.dataset.current = "";
+				return cell;
+			});
+			this.strip.replaceChildren(...cells);
+		}
+
+		private glyphForCount(count: number, maxCount: number): string {
+			if (count <= 0) return "·";
+			if (maxCount <= 1) return LEVELS[0] ?? "▁";
+			const index = Math.round((7 * Math.log(count)) / Math.log(maxCount));
+			return LEVELS[index] ?? "█";
+		}
+
+		private updateAriaLabel(): void {
+			const activeMinutes = this.counts.filter((count) => count > 0).length;
+			const maxCount = Math.max(0, ...this.counts);
+			this.setAttribute(
+				"aria-label",
+				`Flows in ${activeMinutes} of the last ${this.counts.length} minutes, at most ${maxCount} in one minute`,
+			);
+		}
+	}
+
+	if (!customElements.get("flow-sparkline")) {
+		customElements.define("flow-sparkline", FlowSparkline);
+	}
+</script>
+
+<style>
+	flow-sparkline {
+		display: block;
+		max-inline-size: 100%;
+		color: var(--color-text-secondary);
+	}
+
+	.sparkline-viewport {
+		display: block;
+		max-inline-size: 100%;
+		overflow-x: auto;
+	}
+
+	.sparkline-strip {
+		display: inline-flex;
+		min-inline-size: max-content;
+		white-space: pre;
+		font-size: 1.15rem;
+		line-height: 1.4;
+	}
+
+	.sparkline-cell {
+		display: inline-block;
+		inline-size: 1ch;
+		text-align: center;
+	}
+
+	.sparkline-cell[data-current] {
+		color: var(--color-interactive-feedback);
+	}
+</style>

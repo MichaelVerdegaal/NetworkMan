@@ -1,0 +1,54 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import FlexLayout from "../layouts/FlexLayout.astro";
+import Button from "../components/Button.astro";
+import DateRangeInput from "../components/DateRangeInput.astro";
+const pageTitle = "H1 Header";
+---
+
+<BaseLayout pageTitle={pageTitle}>
+	<h2>H2 Header</h2>
+	<h3>H3 Header</h3>
+	<h4>H4 Header</h4>
+	<h5>H5 Header</h5>
+	<h6>H6 Header</h6>
+
+	<hr />
+
+	<p>
+		"Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor
+		incididunt ut labore et dolore magna aliqua.
+	</p>
+	<p>
+		Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip
+		ex ea commodo consequat.
+	</p>
+	<p>
+		Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu
+		fugiat <a href="https://ascii.rest/deep-reef/">nulla pariatur. </a>
+	</p>
+	<p>
+		Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt
+		mollit anim id est laborum.
+	</p>
+
+	<hr />
+
+	<small> This is a small text example. </small>
+
+	<hr />
+	<Button buttonText="Button 1" />
+
+	<hr />
+
+	<DateRangeInput />
+
+	<hr />
+
+	<FlexLayout flexGap="8px">
+		<DateRangeInput />
+		<Button buttonText="Select" />
+	</FlexLayout>
+
+	<hr />
+</BaseLayout>

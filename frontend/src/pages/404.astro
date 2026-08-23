@@ -1,0 +1,34 @@
+---
+import Ascii from "ascii.rest/astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout pageTitle="">
+	<section class="error-page">
+		<Ascii
+			piece="not-found"
+			label="404. Page not found."
+			options={{
+				code: "404",
+				title: "page not found",
+				message: "the page you asked for has moved or never existed",
+			}}
+			class="error-art"
+		/>
+		<a href="/">Return to home</a>
+	</section>
+</BaseLayout>
+
+<style>
+	.error-page {
+		display: grid;
+		justify-items: center;
+		gap: 1.5rem;
+		text-align: center;
+	}
+
+	:global(.error-art) {
+		max-width: 100%;
+		font-size: clamp(0.4rem, 2vw, 1rem);
+	}
+</style>

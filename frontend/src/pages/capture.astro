@@ -1,0 +1,134 @@
+---
+export const prerender = false;
+
+import BaseLayout from "../layouts/BaseLayout.astro";
+import CaptureControl from "../components/CaptureControl.astro";
+import FlowSparkline from "../components/FlowSparkline.astro";
+import { BACKEND_URL } from "../backend";
+
+interface InterfaceInfo {
+	name: string;
+	ips: string[];
+}
+
+interface CaptureRun {
+	interface: string;
+	status: string;
+	error: string | null;
+	started_at: string;
+	flow_count: number;
+}
+
+interface CaptureStatus {
+	available: boolean;
+	running: boolean;
+	run: CaptureRun | null;
+}
+
+interface ActivityData {
+	end: string;
+	counts: number[];
+	last_id: number;
+}
+
+async function fetchApi<T>(path: string, fallback: T): Promise<T> {
+	try {
+		const response = await fetch(`${BACKEND_URL}${path}`);
+		if (!response.ok) throw new Error(`Backend returned ${response.status}`);
+		return (await response.json()) as T;
+	} catch (error) {
+		console.error(`Unable to load ${path} from the API`, error);
+		return fallback;
+	}
+}
+
+const fallbackEnd = new Date();
+fallbackEnd.setUTCSeconds(0, 0);
+const [interfaceData, captureStatus, activity] = await Promise.all([
+	fetchApi<{ interfaces: InterfaceInfo[] }>("/interfaces", { interfaces: [] }),
+	fetchApi<CaptureStatus>("/capture/status", { available: true, running: false, run: null }),
+	fetchApi<ActivityData>("/flows/activity?minutes=60", {
+		end: fallbackEnd.toISOString(),
+		counts: Array.from({ length: 60 }, () => 0),
+		last_id: 0,
+	}),
+]);
+---
+
+<BaseLayout pageTitle="Capture">
+	{!captureStatus.available ?
+		<section class="capture-section">
+			<h2>Live capture is unavailable</h2>
+			<p>
+				The backend could not load NFStream, which needs Linux. Stored flows are still on the <a href="/flows">Flows</a> and <a href="/devices">Devices</a> pages.
+			</p>
+		</section>
+	:	<>
+		<CaptureControl
+			interfaces={interfaceData.interfaces}
+			status={captureStatus}
+			initialFlowId={activity.last_id}
+		>
+			<section class="capture-section">
+				<h2>Flow activity</h2>
+				<FlowSparkline end={activity.end} counts={activity.counts} />
+			</section>
+
+			<section class="capture-section">
+				<h2>Latest flows</h2>
+				<ol class="capture-flow-list" data-flow-list>
+					<li data-empty-flow>Waiting for flows…</li>
+				</ol>
+			</section>
+		</CaptureControl>
+
+		<p class="capture-help">
+			Flows appear after they go quiet (about 10 s) or every 60 s for long connections. Flows still open when you press Stop are not saved.
+		</p>
+		</>
+	}
+</BaseLayout>
+
+<style>
+	.capture-section {
+		margin-block: 1rem;
+		padding: 0.9rem;
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+		background: var(--color-bg-header);
+	}
+
+	.capture-section h2 {
+		margin-block: 0 0.65rem;
+		font-size: 1.15rem;
+	}
+
+	.capture-section p {
+		margin: 0;
+	}
+
+	.capture-flow-list {
+		display: grid;
+		gap: 0.25rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.capture-flow-list li {
+		padding: 0.35rem 0.4rem;
+		border-block-start: var(--border-size) solid var(--color-border);
+		color: var(--color-text-secondary);
+		overflow-wrap: anywhere;
+	}
+
+	.capture-flow-list li[data-empty-flow] {
+		color: var(--color-text-muted);
+	}
+
+	.capture-help {
+		margin-block: 0.75rem;
+		color: var(--color-text-muted);
+		font-size: 0.9rem;
+	}
+</style>

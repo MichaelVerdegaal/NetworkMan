@@ -1,0 +1,347 @@
+---
+import { BACKEND_URL } from "../backend";
+import { formatBytes, formatDuration, formatTimestamp } from "../format";
+import {
+	DataTable,
+	DataTableHeader,
+	DataTableColumn,
+	DataTableBody,
+	DataTableRow,
+	DataTableCell,
+	DataTableActions,
+	DataTableSearch,
+	DataTableInfo,
+	DataTablePagination,
+} from "accessible-astro-components";
+
+// Props of a server:defer component are serialized, so a column names its format
+// instead of passing a function.
+export interface Column {
+	key: string;
+	label: string;
+	widthCh: number;
+	title?: string;
+	// A domain wraps before its dots instead of anywhere.
+	format?: "timestamp" | "lines" | "bytes" | "duration" | "domain";
+	// Shown in order when row[key] is empty.
+	fallbackKeys?: string[];
+	// The cell links to `${linkHref}${row[linkKey]}` when row[linkKey] is set.
+	linkKey?: string;
+	linkHref?: string;
+	// The cell can be edited in place, and carries row[editIdKey] for the page's
+	// script to save it with.
+	editIdKey?: string;
+}
+
+interface RowAction {
+	label: string;
+	valueKey: string;
+	widthCh?: number;
+	// Put the whole row on the button as JSON, for a details view.
+	includeRow?: boolean;
+}
+
+interface Props {
+	endpoint: string;
+	responseKey: string;
+	columns: Column[];
+	caption: string;
+	// A list sends the parameter once per value.
+	query?: Record<string, string | string[]>;
+	rowAction?: RowAction;
+}
+
+const { endpoint, responseKey, columns, caption, query = {}, rowAction } = Astro.props;
+
+const NUMERIC_FORMATS: Column["format"][] = ["bytes", "duration"];
+
+function cellValue(row: Record<string, unknown>, column: Column): unknown {
+	for (const key of [column.key, ...(column.fallbackKeys ?? [])]) {
+		const value = row[key];
+		if (value !== null && value !== undefined && value !== "") return value;
+	}
+	return null;
+}
+
+function formatCell(value: unknown, format: Column["format"]): string {
+	if (value === null || value === undefined) return "";
+	if (format === "timestamp") return formatTimestamp(String(value));
+	if (format === "lines" && Array.isArray(value)) return value.join("\n");
+	if (format === "bytes") return formatBytes(Number(value));
+	if (format === "duration") return formatDuration(Number(value));
+	return String(value);
+}
+
+let rows: Record<string, unknown>[] = [];
+
+try {
+	const apiUrl = new URL(endpoint, BACKEND_URL);
+	for (const [name, value] of Object.entries(query)) {
+		for (const item of [value].flat()) {
+			if (item) apiUrl.searchParams.append(name, item);
+		}
+	}
+
+	const response = await fetch(apiUrl);
+	if (response.ok) {
+		const data = await response.json();
+		rows = Array.isArray(data[responseKey]) ? data[responseKey] : [];
+	}
+} catch (error) {
+	console.error(`Unable to load ${responseKey} from the API`, error);
+}
+
+const label = caption.toLowerCase();
+// Sum of the column widths: scroll instead of squeezing columns.
+const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (rowAction?.widthCh ?? 0)}ch`;
+---
+
+<!-- Data fetched when the deferred table renders -->{
+	rows.length === 0 ?
+		<>
+			<div class="site-table__empty-filter">
+				<slot name="filter" />
+			</div>
+			<p>No {label} found.</p>
+		</>
+	:	<DataTable
+			caption={caption}
+			captionHidden
+			pageSize={50}
+			class="site-table"
+			style={`--data-table-min-width: ${minWidth}`}
+		>
+			<DataTableSearch
+				slot="search"
+				label={`Search ${label}`}
+				showLabel={false}
+				placeholder={`Search ${label}`}
+			/>
+			<slot name="filter" slot="search" />
+			<DataTableInfo slot="info" start={1} end={rows.length} total={rows.length} />
+			<DataTableHeader>
+				{columns.map((column) => (
+					<DataTableColumn
+						sortable
+						numeric={NUMERIC_FORMATS.includes(column.format)}
+						width={`${column.widthCh}ch`}
+						title={column.title}
+					>
+						{column.label}
+					</DataTableColumn>
+				))}
+				{rowAction && (
+					<DataTableColumn width={`${rowAction.widthCh ?? 14}ch`}>
+						{rowAction.label}
+					</DataTableColumn>
+				)}
+			</DataTableHeader>
+			<DataTableBody>
+				{rows.map((row) => (
+					<DataTableRow>
+						{columns.map((column) => {
+							const value = cellValue(row, column);
+							const numeric = NUMERIC_FORMATS.includes(column.format);
+							return (
+								<DataTableCell
+									class={column.format === "lines" ? "site-table__lines" : undefined}
+									numeric={numeric}
+									sortValue={numeric && value !== null ? Number(value) : undefined}
+								>
+									{column.editIdKey ?
+										<span
+											class="site-table__editable"
+											contenteditable="plaintext-only"
+											role="textbox"
+											spellcheck="false"
+											aria-label={`${column.label} of ${String(row[column.editIdKey])}`}
+											data-edit-id={String(row[column.editIdKey] ?? "")}
+											data-edit-value={formatCell(value, column.format)}
+										>{formatCell(value, column.format)}</span>
+									: column.linkKey && column.linkHref && row[column.linkKey] ?
+										<a
+											href={`${column.linkHref}${encodeURIComponent(String(row[column.linkKey]))}`}
+										>
+											{formatCell(value, column.format)}
+										</a>
+									: column.format === "domain" && typeof value === "string" ?
+										value.split(".").map((label, index) =>
+											index === 0 ? label : <><wbr />.{label}</>
+										)
+									:	formatCell(value, column.format)}
+								</DataTableCell>
+							);
+						})}
+						{rowAction && (
+							<DataTableActions>
+								<button
+									type="button"
+									class="site-table__row-action"
+									data-table-row-action
+									data-row-action-value={String(row[rowAction.valueKey] ?? "")}
+									data-row-json={rowAction.includeRow ? JSON.stringify(row) : undefined}
+									aria-label={`${rowAction.label} for ${String(row[rowAction.valueKey] ?? "record")}`}
+								>
+									{rowAction.label}
+								</button>
+							</DataTableActions>
+						)}
+					</DataTableRow>
+				))}
+			</DataTableBody>
+			<DataTablePagination slot="footer" client ariaLabel={`${caption} pagination`} />
+		</DataTable>
+}
+
+<style>
+	/* Map DataTable tokens to the site palette. */
+	:global(.site-table) {
+		--data-table-border: var(--color-border);
+		--data-table-divider: var(--color-border);
+		--data-table-surface: var(--color-bg);
+		--data-table-header-surface: var(--color-fg);
+		/* Hover on sort and clear buttons; row hover is set below. */
+		--data-table-row-hover: var(--color-bg);
+		--data-table-muted: var(--color-text-muted);
+		--data-table-focus: var(--color-interactive-feedback);
+		color: var(--color-text-secondary);
+	}
+
+	:global(.site-table .data-table__scroll) {
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+		box-shadow: none;
+	}
+
+	:global(.site-table .data-table__column),
+	:global(.site-table .data-table__cell),
+	:global(.site-table .data-table__actions) {
+		/* Inner grid: cells draw right and top lines, the wrapper draws the frame.
+		   Top lines (not bottom) so hidden rows from pagination never leave a double line. */
+		border-block-end: 0;
+		border-inline-end: var(--border-size) solid var(--color-border);
+		padding: 0.2rem 0.1rem 0.2rem 0.4rem;
+		line-height: normal;
+		vertical-align: bottom;
+	}
+
+	:global(.site-table .data-table__cell),
+	:global(.site-table .data-table__actions) {
+		border-block-start: var(--border-size) solid var(--color-border);
+		color: var(--color-text-secondary);
+	}
+
+	:global(.site-table .data-table__column) {
+		color: var(--color-text-primary);
+		font-size: inherit;
+		white-space: nowrap;
+	}
+
+	:global(.site-table tr > :last-child) {
+		border-inline-end: 0;
+	}
+
+	/* The sort button carries the header padding. */
+	:global(.site-table .data-table__column--sortable) {
+		padding: 0;
+	}
+
+	:global(.site-table .data-table__sort) {
+		padding: 0.2rem 0.1rem 0.2rem 0.4rem;
+		min-block-size: 0;
+	}
+
+	/* Numeric columns sort as numbers, but read like the other columns. */
+	:global(.site-table .data-table__column--numeric),
+	:global(.site-table .data-table__cell--numeric) {
+		text-align: start;
+	}
+
+	:global(.site-table .data-table__column--numeric .data-table__sort) {
+		justify-content: flex-start;
+	}
+
+	/* The package pads and middle-aligns the action cell; match the other cells. */
+	:global(.site-table .data-table__actions) {
+		text-align: start;
+	}
+
+	:global(.site-table .data-table__row:hover > .data-table__cell),
+	:global(.site-table .data-table__row:hover > .data-table__actions) {
+		background-color: var(--color-text-primary);
+		color: var(--color-bg);
+	}
+
+	/* Global links use the row hover background as their color. */
+	:global(.site-table .data-table__row:hover a) {
+		color: inherit;
+	}
+
+	:global(.site-table .data-table__search input) {
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+		min-block-size: 0;
+		padding-block: 0.3rem;
+		padding-inline: 0.4rem 2.5rem;
+	}
+
+	/* The package's rule for this sits inside :where(), which drops pseudo-elements, so Chrome shows a second X. */
+	:global(.site-table .data-table__search input::-webkit-search-cancel-button) {
+		-webkit-appearance: none;
+		appearance: none;
+	}
+
+	:global(.site-table .data-table__pages button) {
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+		inline-size: 2rem;
+		block-size: 2rem;
+	}
+
+	:global(.site-table__row-action) {
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+		/* No block padding, so the button does not make its row taller than the others. */
+		padding: 0 0.4rem;
+		background: var(--color-fg);
+		color: var(--color-text-secondary);
+		font: inherit;
+		cursor: pointer;
+	}
+
+	:global(.site-table__row-action:hover),
+	:global(.site-table__row-action:focus-visible) {
+		background: var(--color-text-primary);
+		color: var(--color-bg);
+	}
+
+	/* Looks like text until focused, so it reads like the other cells. */
+	:global(.site-table__editable) {
+		display: block;
+		min-block-size: 1lh;
+		border-radius: 2px;
+		cursor: text;
+	}
+
+	:global(.site-table__editable:empty:not(:focus)::before) {
+		content: "...";
+		color: var(--color-text-muted);
+	}
+
+	:global(.site-table__editable:focus) {
+		outline: var(--border-size) solid var(--color-interactive-feedback);
+		background: var(--color-bg);
+		color: var(--color-text-primary);
+	}
+
+	/* Without the search box, keep the filter where it sits above the table. */
+	.site-table__empty-filter {
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	/* One list item per line. */
+	:global(.site-table .site-table__lines) {
+		white-space: pre-line;
+	}
+</style>

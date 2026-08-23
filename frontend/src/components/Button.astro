@@ -1,0 +1,31 @@
+---
+const { buttonText, type = "button", ...rest } = Astro.props;
+---
+
+<button type={type} class="button" {...rest}>{buttonText}</button>
+
+<style>
+	.button {
+		font: inherit;
+		cursor: pointer;
+		background-color: var(--color-fg);
+		color: var(--color-text-secondary);
+		border: var(--border-size) solid var(--color-border);
+		border-radius: 10px;
+		padding: 0.5rem;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+
+		&:hover {
+			background-color: var(--color-fg-selected);
+			border-color: var(--color-text-primary);
+			color: var(--color-bg);
+		}
+
+		&:active {
+			border-color: var(--color-fg-selected);
+			transform: scale(0.99);
+		}
+	}
+</style>

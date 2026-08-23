@@ -1,0 +1,53 @@
+[[repos]]
+repo = "https://github.com/astral-sh/ruff-pre-commit"
+rev = "v0.15.17" # Ruff version.
+hooks = [
+  # Run the linter.
+  { id = "ruff-check", args = ["--fix"], types_or = ["python", "pyi"] },
+
+  # Run the formatter.
+  { id = "ruff-format", types_or = ["python", "pyi"] },
+]
+
+[[repos]]
+repo = "https://github.com/hukkin/mdformat"
+rev = "1.0.0"
+hooks = [
+  { id = "mdformat", args = [
+    "--number",
+    "--wrap",
+    "no",
+  ], additional_dependencies = [
+    # Zensical/MKDocs plugin for mdformat
+    "mdformat-mkdocs[recommended]",
+  ] },
+]
+
+[[repos]]
+repo = "local"
+hooks = [
+  # lychee is a Rust binary; the lychee-bin wheel ships it, so prek installs it
+  # into a managed environment instead of needing it on PATH.
+  { id = "lychee", name = "lychee", entry = "lychee", language = "python", additional_dependencies = [
+    "lychee-bin==0.24.2",
+  ], args = [
+    "--no-progress",
+    "--offline",
+    "-f",
+    "compact",
+    "./",
+  ], pass_filenames = false, always_run = true },
+]
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "end-of-file-fixer", exclude_types = [
+    "csv",
+  ] },
+  { id = "trailing-whitespace" },
+  { id = "check-json" },
+  { id = "check-yaml" },
+  { id = "check-toml" },
+  { id = "detect-private-key" },
+]

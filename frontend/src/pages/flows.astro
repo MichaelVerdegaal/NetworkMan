@@ -1,0 +1,324 @@
+---
+export const prerender = false;
+
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Table, { type Column } from "../components/Table.astro";
+import Button from "../components/Button.astro";
+import DateRangeInput from "../components/DateRangeInput.astro";
+import MultiSelect, { type Option } from "../components/MultiSelect.astro";
+import { Drawer } from "accessible-astro-components";
+import { BACKEND_URL } from "../backend";
+import { dateRangeQuery } from "../dateRange";
+
+interface FlowFilterOptions {
+	categories: string[];
+	protocols: string[];
+}
+
+const pageTitle = "Flows";
+
+const columns: Column[] = [
+	{
+		key: "first_seen",
+		label: "First seen",
+		widthCh: 21,
+		title: "First seen packet",
+		format: "timestamp",
+	},
+	{
+		key: "local_device_name",
+		label: "Device",
+		widthCh: 18,
+		title: "The device on your network",
+		fallbackKeys: ["local_device_hostname", "local_device_mac", "local_ip"],
+		linkKey: "local_device_mac",
+		linkHref: "/devices/",
+	},
+	{
+		key: "remote_device_name",
+		label: "Remote",
+		widthCh: 20,
+		title: "The other device on your network, else the IP",
+		fallbackKeys: ["remote_device_hostname", "remote_ip"],
+		linkKey: "remote_device_mac",
+		linkHref: "/devices/",
+	},
+	{
+		key: "requested_server_name",
+		label: "Domain",
+		widthCh: 25,
+		title: "Name asked for in this flow: a DNS lookup, TLS server name or HTTP host",
+		format: "domain",
+	},
+	{ key: "application_name", label: "App", widthCh: 18, title: "Detected by nDPI" },
+	{
+		key: "system_process_name",
+		label: "Process",
+		widthCh: 12,
+		title: "Program on the capturing machine",
+	},
+	{
+		key: "bidirectional_bytes",
+		label: "Bytes",
+		widthCh: 10,
+		title: "Both directions",
+		format: "bytes",
+	},
+	{
+		key: "bidirectional_duration_ms",
+		label: "Duration",
+		widthCh: 11,
+		format: "duration",
+	},
+];
+
+const IP_VERSION_OPTIONS: Option[] = [
+	{ value: "4", label: "IPv4" },
+	{ value: "6", label: "IPv6" },
+];
+
+const searchParams = Astro.url.searchParams;
+const mac = searchParams.get("mac") ?? "";
+const selectedCategories = searchParams.getAll("category");
+const selectedProtocols = searchParams.getAll("protocol");
+const selectedIpVersions = searchParams.getAll("ip_version");
+const query: Record<string, string | string[]> = {
+	mac,
+	...dateRangeQuery(searchParams),
+	category: selectedCategories,
+	protocol: selectedProtocols,
+	ip_version: selectedIpVersions,
+};
+
+let filterOptions: FlowFilterOptions = { categories: [], protocols: [] };
+try {
+	const response = await fetch(new URL("/flows/filters", BACKEND_URL));
+	if (response.ok) filterOptions = (await response.json()) as FlowFilterOptions;
+} catch (error) {
+	// fetch rejects with a TypeError when the backend cannot be reached.
+	if (!(error instanceof TypeError)) throw error;
+	console.error("Unable to load the flow filters from the API", error);
+}
+
+// A chosen value stays in the list, so it can be unticked again.
+function toOptions(values: string[], selected: string[]): Option[] {
+	return [...values, ...selected.filter((value) => !values.includes(value))].map(
+		(value) => ({ value, label: value })
+	);
+}
+---
+
+<BaseLayout pageTitle={pageTitle}>
+	{
+		mac && (
+			<p>
+				Flows of device <a href={`/devices/${encodeURIComponent(mac)}`}>{mac}</a>.{" "}
+				<a href="/flows">Show all flows</a>
+			</p>
+		)
+	}
+	<Table
+		server:defer
+		endpoint="/flows"
+		responseKey="flows"
+		caption="Flows"
+		columns={columns}
+		query={query}
+		rowAction={{ label: "Details", valueKey: "id", widthCh: 10, includeRow: true }}
+	>
+		<form method="get" class="flows-filter" slot="filter">
+			{mac && <input type="hidden" name="mac" value={mac} />}
+			<MultiSelect
+				name="category"
+				label="Category"
+				options={toOptions(filterOptions.categories, selectedCategories)}
+				selected={selectedCategories}
+			/>
+			<MultiSelect
+				name="protocol"
+				label="Protocol"
+				options={toOptions(filterOptions.protocols, selectedProtocols)}
+				selected={selectedProtocols}
+			/>
+			<MultiSelect
+				name="ip_version"
+				label="IP version"
+				options={IP_VERSION_OPTIONS}
+				selected={selectedIpVersions}
+			/>
+			<DateRangeInput id="date-range-input" />
+			<Button buttonText="Select" type="submit" />
+		</form>
+	</Table>
+	<button id="flow-details-drawer-trigger" type="button" hidden>
+		Open flow details
+	</button>
+	<Drawer
+		triggerId="flow-details-drawer-trigger"
+		title="Flow details"
+		closeText="Close flow details"
+		class="flow-details-drawer"
+	>
+		<dl id="flow-details" class="flow-details"></dl>
+	</Drawer>
+</BaseLayout>
+
+<script>
+	import { formatBytes, formatDuration, formatTimestamp } from "../format";
+
+	interface FlowRow {
+		capture_run_id: number;
+		nfstream_id: number;
+		src_ip: string;
+		src_port: number;
+		src_mac: string;
+		dst_ip: string;
+		dst_port: number;
+		dst_mac: string;
+		protocol: string;
+		ip_version: number;
+		first_seen: string;
+		last_seen: string;
+		bidirectional_duration_ms: number;
+		src2dst_packets: number;
+		src2dst_bytes: number;
+		dst2src_packets: number;
+		dst2src_bytes: number;
+		application_name: string | null;
+		application_category_name: string | null;
+		application_is_guessed: boolean;
+		application_confidence: string;
+		requested_server_name: string | null;
+		client_fingerprint: string | null;
+		server_fingerprint: string | null;
+		user_agent: string | null;
+		content_type: string | null;
+		system_process_name: string | null;
+		system_process_pid: number | null;
+		src_device_name: string | null;
+		dst_device_name: string | null;
+		src_device_hostname: string | null;
+		dst_device_hostname: string | null;
+	}
+
+	function endpoint(ip: string, port: number, deviceName: string | null): string {
+		const address = `${ip} port ${port}`;
+		return deviceName ? `${address} (${deviceName})` : address;
+	}
+
+	function traffic(packets: number, bytes: number): string {
+		return `${formatBytes(bytes)} in ${packets} packet${packets === 1 ? "" : "s"}`;
+	}
+
+	function detailRows(flow: FlowRow): [string, string | null][] {
+		return [
+			["First seen", formatTimestamp(flow.first_seen)],
+			["Last seen", formatTimestamp(flow.last_seen)],
+			["Duration", formatDuration(flow.bidirectional_duration_ms)],
+			[
+				"Source",
+				endpoint(
+					flow.src_ip,
+					flow.src_port,
+					flow.src_device_name ?? flow.src_device_hostname
+				),
+			],
+			["Source MAC", flow.src_mac],
+			[
+				"Destination",
+				endpoint(
+					flow.dst_ip,
+					flow.dst_port,
+					flow.dst_device_name ?? flow.dst_device_hostname
+				),
+			],
+			["Destination MAC", flow.dst_mac],
+			["Protocol", `${flow.protocol} over IPv${flow.ip_version}`],
+			["Sent by source", traffic(flow.src2dst_packets, flow.src2dst_bytes)],
+			["Sent by destination", traffic(flow.dst2src_packets, flow.dst2src_bytes)],
+			["App", flow.application_name],
+			["App category", flow.application_category_name],
+			[
+				"App detection",
+				`${flow.application_confidence}${flow.application_is_guessed ? ", guessed" : ""}`,
+			],
+			["Domain", flow.requested_server_name],
+			[
+				"Process",
+				flow.system_process_name &&
+					(flow.system_process_pid === null ?
+						flow.system_process_name
+					:	`${flow.system_process_name} (pid ${flow.system_process_pid})`),
+			],
+			["Client fingerprint", flow.client_fingerprint],
+			["Server fingerprint", flow.server_fingerprint],
+			["User agent", flow.user_agent],
+			["Content type", flow.content_type],
+			["Capture run", String(flow.capture_run_id)],
+			["NFStream ID", String(flow.nfstream_id)],
+		];
+	}
+
+	const drawerTrigger = document.querySelector<HTMLButtonElement>(
+		"#flow-details-drawer-trigger"
+	);
+	const detailsList = document.querySelector<HTMLDListElement>("#flow-details");
+	const drawer = document.querySelector<HTMLDialogElement>(".flow-details-drawer");
+	let lastTrigger: HTMLButtonElement | null = null;
+
+	document.addEventListener("click", (event) => {
+		const target = event.target;
+		if (!(target instanceof Element)) return;
+
+		const action = target.closest<HTMLButtonElement>("[data-table-row-action]");
+		const rowJson = action?.dataset.rowJson;
+		if (!action || !rowJson || !drawerTrigger || !detailsList) return;
+
+		const flow = JSON.parse(rowJson) as FlowRow;
+		// Captured fields come from the network, so they are only set as text.
+		detailsList.replaceChildren(
+			...detailRows(flow).flatMap(([label, value]) => {
+				const term = document.createElement("dt");
+				term.textContent = label;
+				const description = document.createElement("dd");
+				description.textContent = value || "—";
+				return [term, description];
+			})
+		);
+		lastTrigger = action;
+		drawerTrigger.click();
+	});
+
+	drawer?.addEventListener("close", () => lastTrigger?.focus());
+</script>
+
+<style>
+	.flows-filter {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0;
+	}
+
+	/* Wider than the package default, so MACs and fingerprints fit on one line. */
+	:global(.flow-details-drawer) {
+		inline-size: min(40rem, 90vw);
+	}
+
+	.flow-details {
+		display: grid;
+		grid-template-columns: max-content minmax(0, 1fr);
+		gap: 0.3rem 1rem;
+		margin: 0;
+	}
+
+	.flow-details :global(dt) {
+		color: var(--color-text-primary);
+	}
+
+	.flow-details :global(dd) {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+</style>

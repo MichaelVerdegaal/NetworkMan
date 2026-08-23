@@ -1,0 +1,26 @@
+---
+import Header from "../components/Header.astro";
+import { Font } from "astro:assets";
+
+import "../styles/global.css";
+
+const { pageTitle } = Astro.props;
+---
+
+<html lang="en">
+	<head>
+		<title>{pageTitle}</title>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="generator" content={Astro.generator} />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<Font cssVariable="--font-paper-mono" preload />
+	</head>
+	<body>
+		<Header />
+		<main>
+			<h1>{pageTitle}</h1>
+			<slot />
+		</main>
+	</body>
+</html>

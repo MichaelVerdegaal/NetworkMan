@@ -1,0 +1,162 @@
+---
+export const prerender = false;
+
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Table, { type Column } from "../components/Table.astro";
+
+const pageTitle = "Devices";
+const mac = Astro.url.searchParams.get("mac") ?? "";
+const query: Record<string, string> = { mac };
+
+const columns: Column[] = [
+	{
+		key: "mac_address",
+		label: "MAC",
+		widthCh: 19,
+		title: "Show what this device did",
+		linkKey: "mac_address",
+		linkHref: "/devices/",
+	},
+	{
+		key: "name",
+		label: "Name",
+		widthCh: 24,
+		title: "Click a name to change it. Enter or clicking away saves it, Escape cancels",
+		editIdKey: "mac_address",
+	},
+	{
+		key: "hostname",
+		label: "Hostname",
+		widthCh: 24,
+		title: "Name the router gives for the device's IPv4 address",
+	},
+	{
+		key: "vendor",
+		label: "Vendor",
+		widthCh: 28,
+		title: "Maker registered for the MAC. Phones, laptops and VMs often use a randomised MAC",
+	},
+	{
+		key: "ipv4_addresses",
+		label: "IPv4",
+		widthCh: 16,
+		title: "Newest first",
+		format: "lines",
+	},
+	{
+		key: "ipv6_addresses",
+		label: "IPv6",
+		widthCh: 26,
+		title: "Newest first",
+		format: "lines",
+	},
+];
+---
+
+<BaseLayout pageTitle={pageTitle}>
+	<Table
+		server:defer
+		endpoint="/devices"
+		responseKey="devices"
+		caption="Devices"
+		columns={columns}
+		query={query}
+	/>
+	<p id="device-name-status" class="device-name-status" role="status"></p>
+</BaseLayout>
+
+<script>
+	const MAX_NAME_LENGTH = 80;
+
+	interface SavedDevice {
+		name: string | null;
+	}
+
+	const status = document.querySelector<HTMLElement>("#device-name-status");
+
+	function nameField(target: EventTarget | null): HTMLElement | null {
+		return target instanceof Element ?
+				target.closest<HTMLElement>("[data-edit-id]")
+			:	null;
+	}
+
+	function showStatus(message: string): void {
+		if (status) status.textContent = message;
+	}
+
+	// Pasted text can bring line breaks along.
+	function cleanName(text: string): string {
+		return text.replace(/\s+/g, " ").trim();
+	}
+
+	async function saveName(field: HTMLElement): Promise<void> {
+		const mac = field.dataset.editId;
+		const previousName = field.dataset.editValue ?? "";
+		const name = cleanName(field.textContent ?? "");
+		if (!mac || name === cleanName(previousName)) return;
+
+		const response = await fetch(`/api/devices/${encodeURIComponent(mac)}/name`, {
+			method: "PATCH",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ name: name || null }),
+		}).catch((error: unknown) => {
+			// fetch rejects with a TypeError when the server cannot be reached.
+			if (error instanceof TypeError) return null;
+			throw error;
+		});
+		// Leave the text alone when it changed again during the save.
+		const isUnchanged = cleanName(field.textContent ?? "") === name;
+		if (!response?.ok) {
+			if (isUnchanged) field.textContent = previousName;
+			showStatus(`Unable to save the name of ${mac}, so it keeps its old name.`);
+			return;
+		}
+
+		const device = (await response.json()) as SavedDevice;
+		field.dataset.editValue = device.name ?? "";
+		if (isUnchanged) field.textContent = device.name ?? "";
+		showStatus(device.name ? `Saved ${device.name}.` : `Removed the name of ${mac}.`);
+	}
+
+	// Focus stays in the field after Enter and Escape, so a keyboard user keeps
+	// their place in the table.
+	document.addEventListener("keydown", (event) => {
+		const field = nameField(event.target);
+		if (!field) return;
+		if (event.key === "Enter") {
+			event.preventDefault();
+			void saveName(field);
+		} else if (event.key === "Escape") {
+			field.textContent = field.dataset.editValue ?? "";
+		}
+	});
+
+	// Stop at the length the backend accepts, also for pasted text.
+	document.addEventListener("input", (event) => {
+		const field = nameField(event.target);
+		if (!field || (field.textContent ?? "").length <= MAX_NAME_LENGTH) return;
+		field.textContent = (field.textContent ?? "").slice(0, MAX_NAME_LENGTH);
+		window.getSelection()?.selectAllChildren(field);
+		window.getSelection()?.collapseToEnd();
+		showStatus(`Device names can be at most ${MAX_NAME_LENGTH} characters.`);
+	});
+
+	document.addEventListener("focusout", (event) => {
+		const field = nameField(event.target);
+		// Switching to another window also fires focusout, but the field keeps focus.
+		if (field && document.activeElement !== field) void saveName(field);
+	});
+</script>
+
+<style>
+	/* Stays in view while the table scrolls, next to the name being saved. */
+	.device-name-status {
+		position: sticky;
+		inset-block-end: 0;
+		min-block-size: 1lh;
+		margin: 0;
+		padding-block: 0.5rem;
+		background: var(--color-bg);
+		color: var(--color-text-muted);
+	}
+</style>

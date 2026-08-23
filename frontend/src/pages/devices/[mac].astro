@@ -1,0 +1,193 @@
+---
+export const prerender = false;
+
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import Button from "../../components/Button.astro";
+import DateRangeInput from "../../components/DateRangeInput.astro";
+import TopTable, { type TopEntry } from "../../components/TopTable.astro";
+import { BACKEND_URL } from "../../backend";
+import { dateRangeQuery } from "../../dateRange";
+import { formatBytes, formatTimestamp } from "../../format";
+
+interface Device {
+	mac_address: string;
+	name: string | null;
+	hostname: string | null;
+	vendor: string | null;
+	ipv4_addresses: string[];
+	ipv6_addresses: string[];
+	first_seen: string;
+	last_seen: string;
+}
+
+interface DeviceActivity {
+	device: Device;
+	flow_count: number;
+	total_bytes: number;
+	first_seen: string | null;
+	last_seen: string | null;
+	top_domains: TopEntry[];
+	top_apps: TopEntry[];
+	top_processes: TopEntry[];
+}
+
+// Astro leaves %3A in the parameter, and links encode the colons of a MAC.
+function decodeMac(param: string): string {
+	try {
+		return decodeURIComponent(param);
+	} catch (error) {
+		if (error instanceof URIError) return param;
+		throw error;
+	}
+}
+
+const mac = decodeMac(Astro.params.mac ?? "");
+const apiUrl = new URL(`/devices/${encodeURIComponent(mac)}/activity`, BACKEND_URL);
+for (const [name, value] of Object.entries(dateRangeQuery(Astro.url.searchParams))) {
+	apiUrl.searchParams.set(name, value);
+}
+
+let activity: DeviceActivity | null = null;
+let loadError = "";
+try {
+	const response = await fetch(apiUrl);
+	if (response.ok) {
+		activity = (await response.json()) as DeviceActivity;
+	} else if (response.status === 404) {
+		Astro.response.status = 404;
+		loadError = `No device has the MAC address ${mac}.`;
+	} else {
+		Astro.response.status = 502;
+		loadError = "Unable to load this device.";
+	}
+} catch (error) {
+	// fetch rejects with a TypeError when the backend cannot be reached.
+	if (!(error instanceof TypeError)) throw error;
+	console.error("Unable to load the device from the API", error);
+	Astro.response.status = 502;
+	loadError = "Unable to load this device.";
+}
+
+const device = activity?.device;
+const pageTitle = device?.name ?? device?.hostname ?? device?.mac_address ?? "Device";
+// Keep the chosen date range on the way to the flows.
+const flowsQuery = new URLSearchParams({ mac });
+for (const name of ["start", "end"]) {
+	const value = Astro.url.searchParams.get(name);
+	if (value) flowsQuery.set(name, value);
+}
+const flowsHref = `/flows?${flowsQuery}`;
+
+const identity: [string, string][] =
+	device ?
+		[
+			["MAC", device.mac_address],
+			["Name", device.name ?? "—"],
+			["Hostname", device.hostname ?? "—"],
+			["Vendor", device.vendor ?? "—"],
+			["IPv4", device.ipv4_addresses.join("\n") || "—"],
+			["IPv6", device.ipv6_addresses.join("\n") || "—"],
+			["First seen", formatTimestamp(device.first_seen)],
+			["Last seen", formatTimestamp(device.last_seen)],
+		]
+	:	[];
+---
+
+<BaseLayout pageTitle={pageTitle}>
+	<p class="device-links">
+		<a href="/devices">All devices</a>
+		{device && <a href={flowsHref}>Flows of this device</a>}
+	</p>
+	{
+		!activity ?
+			<p role="alert">{loadError}</p>
+		:	<>
+				<dl class="device-identity">
+					{identity.map(([label, value]) => (
+						<>
+							<dt>{label}</dt>
+							<dd>{value}</dd>
+						</>
+					))}
+				</dl>
+
+				<form method="get" class="device-date-filter">
+					<DateRangeInput id="device-date-range" />
+					<Button buttonText="Select" type="submit" />
+				</form>
+				<p class="device-totals">
+					{activity.flow_count === 0 || !activity.first_seen || !activity.last_seen ?
+						"No flows in this period."
+					:	`${activity.flow_count} flows and ${formatBytes(activity.total_bytes)}, from ${formatTimestamp(activity.first_seen)} to ${formatTimestamp(activity.last_seen)}.`
+					}
+				</p>
+
+				<div class="device-top-tables">
+					<TopTable
+						title="Domains"
+						description="Internet domains the device connected to."
+						nameLabel="Domain"
+						entries={activity.top_domains}
+						emptyText="No domains in this period."
+					/>
+					<TopTable
+						title="Apps"
+						description="Detected by nDPI, with their category."
+						nameLabel="App"
+						entries={activity.top_apps}
+						emptyText="No apps in this period."
+					/>
+					<TopTable
+						title="Processes"
+						description="Programs on the capturing machine."
+						nameLabel="Process"
+						entries={activity.top_processes}
+						emptyText="No processes in this period."
+					/>
+				</div>
+			</>
+	}
+</BaseLayout>
+
+<style>
+	.device-links {
+		display: flex;
+		gap: 1.5rem;
+	}
+
+	.device-identity {
+		display: grid;
+		grid-template-columns: max-content minmax(0, 1fr);
+		gap: 0.3rem 1.5rem;
+		margin-block: 1rem;
+	}
+
+	.device-identity dt {
+		color: var(--color-text-primary);
+	}
+
+	.device-identity dd {
+		margin: 0;
+		color: var(--color-text-secondary);
+		white-space: pre-line;
+		overflow-wrap: anywhere;
+	}
+
+	.device-date-filter {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-block-start: 2rem;
+	}
+
+	.device-totals {
+		color: var(--color-text-secondary);
+	}
+
+	.device-top-tables {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+		gap: 1rem;
+		align-items: start;
+	}
+</style>

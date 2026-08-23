@@ -1,0 +1,140 @@
+/* Layer 1: Primitives */
+:root {
+  --border-size: 1px;
+  --border-radius: 10px;
+  --content-width: min(100% - 2rem, 90rem);
+
+  /* ===All new things below=== */
+  --neutral-50: oklch(0.9389 0.0063 255.48);
+  --neutral-100: oklch(0.8336 0.013 255.52);
+  --neutral-400: oklch(0.6664 0.0206 255.58);
+  --neutral-700: oklch(0.2586 0.0068 258.37);
+  --neutral-800: oklch(0.1949 0.0068 258.37);
+  --neutral-900: oklch(0.165 0.0017 17.33);
+}
+
+/* Layer 2: Semantic tokens */
+:root {
+  /* Background */
+  --color-bg: var(--neutral-800);
+  --color-bg-header: oklch(from var(--color-bg) calc(l - 0.015) c h);
+
+  /* Foreground */
+  --color-fg: var(--neutral-700);
+  /* Selected date range */
+  --color-fg-selected: var(--neutral-50);
+  /* Focus and hover feedback */
+  --color-interactive-feedback: var(--neutral-400);
+
+  /* Borders */
+  --color-border: oklch(from var(--color-bg) calc(l + 0.355) c h);
+
+  /* Headers, links */
+  --color-text-primary: var(--neutral-50);
+  /* For normal body text */
+  --color-text-secondary: var(--neutral-100);
+  /* For less prominent text, such as captions or hints */
+  --color-text-muted: var(--neutral-400);
+
+  /* Typography */
+  --font-heading: var(--font-paper-mono);
+  --font-heading-weight: 600;
+  --font-heading-feature-settings: "ss02", "ss03", "ss04";
+  --font-heading-variant-numeric: normal;
+
+  --font-body: var(--font-paper-mono);
+  --font-body-weight: 400;
+  --font-body-feature-settings: "ss02", "ss03", "ss04";
+  --font-body-variant-numeric: normal;
+
+  --font-code: var(--font-paper-mono);
+  --font-code-weight: 400;
+  --font-code-feature-settings: "ss01", "cv01";
+  --font-code-variant-numeric: slashed-zero;
+}
+
+
+html {
+  background-color: var(--color-bg);
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--font-body);
+  font-weight: var(--font-body-weight);
+  font-feature-settings: var(--font-body-feature-settings);
+  font-variant-numeric: var(--font-body-variant-numeric);
+  margin: 0;
+  width: 100%;
+}
+
+main {
+  width: var(--content-width);
+  margin-inline: auto;
+  padding-block: 1rem;
+}
+
+/* Prevent things like borders/padding from expanding expected element size (also prevents horizontal scrollbar) */
+* {
+  box-sizing: border-box;
+}
+
+/* Keep keyboard focus visible on all controls and links. */
+:focus-visible {
+  outline: 2px solid var(--color-interactive-feedback);
+  outline-offset: 2px;
+}
+
+::selection {
+  color: var(--color-bg);
+  background-color: var(--neutral-50);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading);
+  font-weight: var(--font-heading-weight);
+  font-feature-settings: var(--font-heading-feature-settings);
+  font-variant-numeric: var(--font-heading-variant-numeric);
+  color: var(--color-text-primary);
+}
+
+code,
+pre,
+th {
+  font-family: var(--font-code);
+  font-weight: var(--font-code-weight);
+  font-feature-settings: var(--font-code-feature-settings);
+  font-variant-numeric: var(--font-code-variant-numeric);
+}
+
+td {
+  font-family: var(--font-code);
+  font-weight: 400;
+  font-feature-settings: var(--font-code-feature-settings);
+  font-variant-numeric: var(--font-code-variant-numeric);
+}
+
+p {
+  color: var(--color-text-secondary);
+}
+
+small {
+  color: var(--color-text-muted);
+}
+
+
+a {
+  text-decoration: none;
+  font-weight: bold;
+  color: var(--color-text-primary);
+}
+
+a:hover {
+  color: var(--color-bg);
+  background-color: var(--color-text-primary);
+}
