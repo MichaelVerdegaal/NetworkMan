@@ -90,12 +90,14 @@ source = { editable = "." }
 dependencies = [
     { name = "ifaddr" },
     { name = "nfstream" },
+    { name = "pandas" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "ifaddr", specifier = ">=0.2.0" },
     { name = "nfstream", specifier = ">=6.6.0" },
+    { name = "pandas", specifier = ">=2.3.3" },
 ]
 
 [[package]]

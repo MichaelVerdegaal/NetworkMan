@@ -7,6 +7,7 @@ requires-python = ">=3.14"
 dependencies = [
     "ifaddr>=0.2.0",
     "nfstream>=6.6.0",
+    "pandas>=2.3.3",
 ]
 
 [tool.ruff]
