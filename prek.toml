@@ -27,6 +27,6 @@ hooks = [
     "--offline",
     "-f",
     "compact",
-    "docs",
+    ".",
   ], pass_filenames = false },
 ]
