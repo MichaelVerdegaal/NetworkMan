@@ -1,12 +1,13 @@
 from nfstream import NFStreamer
 
-from .config import INTERFACE, OUTPUT_DIR, OUTPUT_FILENAME
+from networkman.config import OUTPUT_DIR, OUTPUT_FILENAME
 
-print(f"Capturing flows on interface '{INTERFACE}'")
+SOURCE: str = "enp34s0"
+print(f"Capturing flows from '{SOURCE}'")
 
 # https://www.nfstream.org/docs/api#nfstreamer
 my_streamer = NFStreamer(
-    source=INTERFACE,
+    source=SOURCE,
     promiscuous_mode=False,
     n_dissections=20,
     n_meters=1,
@@ -14,7 +15,8 @@ my_streamer = NFStreamer(
     active_timeout=30,
     idle_timeout=5,
 )
-df = my_streamer.to_pandas()
+
+capture_list: list[pl.DataFrame] = []
 
 # Save the DataFrame to a CSV file
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
