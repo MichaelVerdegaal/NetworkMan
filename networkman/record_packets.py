@@ -4,6 +4,9 @@ import polars as pl
 from nfstream import NFStreamer
 from nfstream.flow import NFlow
 
+from networkman.config import OUTPUT_DIR, OUTPUT_FILENAME
+from networkman.constants import PROTOCOL_NAMES
+
 SOURCE: str = "enp34s0"
 print(f"Capturing flows from '{SOURCE}'")
 
@@ -18,19 +21,32 @@ my_streamer: NFStreamer = NFStreamer(
     idle_timeout=5,
 )
 
-capture_list: list[pl.DataFrame] = []
+captured_flows: list[Any] = []
 flow_keys: list[str] | None = None
 
 for flow in my_streamer:
     flow: NFlow
+    print(f"Saving flow {flow.id}")
 
     # All keys are same for every flow (we don't modify NFStreamer halfway through)
     if not flow_keys:
         flow_keys: list[str] = flow.keys()
     flow_values: list[Any] = flow.values()
 
-    # Construct dataframe
-    df: pl.DataFrame = pl.DataFrame(flow_values, schema=flow_keys)
+    captured_flows.append(flow_values)
 
-    # Humanized version of protocol number
-    df = df.with_columns(pl.select("protocol").)
+
+print(f"{flow_keys=}")
+print(f"\n{captured_flows=}")
+
+# Construct dataframe
+df: pl.DataFrame = pl.DataFrame(captured_flows, schema=flow_keys, orient="row")
+
+# Humanized version of protocol number
+df = df.with_columns(
+    pl.col("protocol")
+    .replace_strict(PROTOCOL_NAMES, default=None, return_dtype=pl.String)
+    .alias("protocol_name")
+)
+print(df)
+df.write_csv(OUTPUT_DIR / OUTPUT_FILENAME, separator=";")
