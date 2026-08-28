@@ -17,7 +17,7 @@ my_streamer: NFStreamer = NFStreamer(
     promiscuous_mode=False,
     n_dissections=20,
     n_meters=1,
-    max_nflows=50,
+    max_nflows=100,
     active_timeout=30,
     idle_timeout=5,
 )
