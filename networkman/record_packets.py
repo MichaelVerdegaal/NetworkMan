@@ -1,6 +1,7 @@
 from typing import Any
 
 import polars as pl
+from loguru import logger
 from nfstream import NFStreamer
 from nfstream.flow import NFlow
 
@@ -8,7 +9,7 @@ from networkman.config import OUTPUT_DIR, OUTPUT_FILEPATH
 from networkman.constants import PROTOCOL_NAMES
 
 SOURCE: str = "enp34s0"
-print(f"Capturing flows from '{SOURCE}'")
+logger.info(f"Capturing flows from '{SOURCE}'")
 
 
 # https://www.nfstream.org/docs/api#nfstreamer
@@ -22,12 +23,14 @@ my_streamer: NFStreamer = NFStreamer(
     idle_timeout=5,
 )
 
+
+# Main capture loop
 captured_flows: list[Any] = []
 flow_keys: list[str] | None = None
 
 for flow in my_streamer:
     flow: NFlow
-    print(f"\tSaving flow {flow.id}")
+    logger.info(f"\tSaving flow {flow.id}")
 
     # All keys are same for every flow (we don't modify NFStreamer halfway through)
     if not flow_keys:
@@ -35,7 +38,7 @@ for flow in my_streamer:
     flow_values: list[Any] = flow.values()
 
     captured_flows.append(flow_values)
-print(f"\nAll flows captured, now saving data...")
+logger.info("\nAll flows captured, now saving data...")
 
 
 # Construct dataframe
@@ -53,4 +56,4 @@ df = df.with_columns(pl.col(pl.String).replace("", None))
 
 # Save dataframe
 df.write_csv(OUTPUT_DIR / OUTPUT_FILEPATH, separator=";")
-print(f"Data saved to {OUTPUT_FILEPATH}!")
+logger.info(f"Data saved to {OUTPUT_FILEPATH}!")
