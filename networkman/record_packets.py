@@ -47,11 +47,12 @@ for flow in my_streamer:
     if endpoint_b > endpoint_a:
         left, right = endpoint_b, endpoint_a
 
-    host_pair: str = f"{left}<->{right}"
+    # Remove port number for host pair
+    host_pair: str = f"{left.split('|')[0]}<->{right.split('|')[0]}"
     logger.debug(f"{host_pair=}")
 
     # Construct conversation key
-    conversation_key = f"{host_pair}/{flow.protocol}/{flow.vlan_id}"
+    conversation_key = f"{left}<->{right}/{flow.protocol}/{flow.vlan_id}"
     if flow.tunnel_id:
         conversation_key += f"/{flow.tunnel_id}"
     logger.debug(f"{conversation_key=}")
