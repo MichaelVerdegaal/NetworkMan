@@ -4,6 +4,7 @@ import polars as pl
 from loguru import logger
 from nfstream import NFStreamer
 from nfstream.flow import NFlow
+from polars.dataframe.frame import DataFrame
 
 from networkman.config import OUTPUT_DIR, OUTPUT_FILEPATH
 from networkman.constants import PROTOCOL_NAMES
@@ -66,10 +67,10 @@ logger.info("\nAll flows captured, now saving data...")
 df: pl.DataFrame = pl.DataFrame(captured_flows, schema=flow_keys, orient="row")
 
 # Humanized version of protocol number
-df = df.with_columns(
+df: DataFrame = df.with_columns(
     pl.col("protocol")
     .replace_strict(PROTOCOL_NAMES, default=None, return_dtype=pl.String)
-    .alias("protocol_name")
+    .alias("protocol")
 )
 
 # Replace empty string with None, for better statistics
