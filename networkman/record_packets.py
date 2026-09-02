@@ -79,3 +79,6 @@ df = df.with_columns(pl.col(pl.String).replace("", None))
 # Save dataframe
 df.write_csv(OUTPUT_DIR / OUTPUT_FILEPATH, separator=";")
 logger.info(f"Data saved to {OUTPUT_FILEPATH}!")
+
+# unix_time_cols: list[str] = [\"bidirectional_first_seen_ms\", \"bidirectional_last_seen_ms\", \"src2dst_first_seen_ms\", \"src2dst_last_seen_ms\", \"dst2src_first_seen_ms\", \"dst2src_last_seen_ms\"]\n,
+# df.select(pl.col([unix_time_cols]))
