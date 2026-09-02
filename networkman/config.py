@@ -3,5 +3,5 @@ from pathlib import Path
 ROOT_DIR: Path = Path(__file__).parent.parent
 
 OUTPUT_DIR: Path = ROOT_DIR / "output"
-OUTPUT_FILEPATH: str = str(OUTPUT_DIR / "flows.csv")
+OUTPUT_FILEPATH: str = str(OUTPUT_DIR / "flows.parquet")
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

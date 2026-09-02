@@ -7,7 +7,7 @@ from nfstream.flow import NFlow
 from polars.dataframe.frame import DataFrame
 
 from networkman.config import OUTPUT_DIR, OUTPUT_FILEPATH
-from networkman.constants import PROTOCOL_NAMES
+from networkman.constants import DATETIME_COLS, PROTOCOL_NAMES
 
 SOURCE: str = "enp34s0"
 logger.info(f"Capturing flows from '{SOURCE}'")
@@ -73,12 +73,12 @@ df: DataFrame = df.with_columns(
     .alias("protocol")
 )
 
+# Convert Unix timestamp columns to human-readable datetime format
+df = df.with_columns(pl.col(DATETIME_COLS).cast(pl.Datetime("ms", "Europe/Amsterdam")))
+
 # Replace empty string with None, for better statistics
 df = df.with_columns(pl.col(pl.String).replace("", None))
 
 # Save dataframe
-df.write_csv(OUTPUT_DIR / OUTPUT_FILEPATH, separator=";")
+df.write_parquet(OUTPUT_DIR / OUTPUT_FILEPATH)
 logger.info(f"Data saved to {OUTPUT_FILEPATH}!")
-
-# unix_time_cols: list[str] = [\"bidirectional_first_seen_ms\", \"bidirectional_last_seen_ms\", \"src2dst_first_seen_ms\", \"src2dst_last_seen_ms\", \"dst2src_first_seen_ms\", \"dst2src_last_seen_ms\"]\n,
-# df.select(pl.col([unix_time_cols]))

@@ -1,3 +1,13 @@
+# For the export from record_packets.py
+DATETIME_COLS: list[str] = [
+    "bidirectional_first_seen_ms",
+    "bidirectional_last_seen_ms",
+    "src2dst_first_seen_ms",
+    "src2dst_last_seen_ms",
+    "dst2src_first_seen_ms",
+    "dst2src_last_seen_ms",
+]
+
 PROTOCOL_NAMES: dict[int, str] = {
     0: "HOPOPT",
     1: "ICMP",
