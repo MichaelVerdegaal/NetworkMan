@@ -10,19 +10,25 @@ from networkman.config import OUTPUT_DIR, OUTPUT_FILEPATH
 from networkman.constants import DATETIME_COLS, PROTOCOL_NAMES
 
 SOURCE: str = "enp34s0"
-logger.info(f"Capturing flows from '{SOURCE}'")
-
+MAX_NFLOWS: int = 100
+N_METERS: int = 1
+N_DISSECTIONS: int = 1
+ACTIVE_TIMEOUT_S = 60
+IDLE_TIMEOUT_S = 5
+PROMISCUOUS_MODE_ENABLED: bool = False
+SYSTEM_PROCESS_MAPPING: bool = True
 
 # https://www.nfstream.org/docs/api#nfstreamer
+logger.info(f"Capturing flows from '{SOURCE}'")
 my_streamer: NFStreamer = NFStreamer(
     source=SOURCE,
-    promiscuous_mode=False,
-    n_dissections=20,
-    n_meters=1,
-    max_nflows=100,
-    active_timeout=30,
-    idle_timeout=5,
-    system_visibility_mode=0,
+    promiscuous_mode=PROMISCUOUS_MODE_ENABLED,
+    n_dissections=N_DISSECTIONS,
+    n_meters=N_METERS,
+    max_nflows=MAX_NFLOWS,
+    active_timeout=ACTIVE_TIMEOUT_S,
+    idle_timeout=IDLE_TIMEOUT_S,
+    system_visibility_mode=1 if True else 0,
 )
 
 
