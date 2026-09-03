@@ -1,3 +1,6 @@
+from nfstream.flow import NFlow
+
+
 from typing import Any
 
 import polars as pl
@@ -31,6 +34,21 @@ my_streamer: NFStreamer = NFStreamer(
     system_visibility_mode=1 if True else 0,
 )
 
+
+# Custom flow wrapper class
+class FlowPlus:
+    def __init__(self, flow: NFlow):
+        self.flow: NFlow = flow
+
+        # TODO: 
+        self.flow_dict_original = ...
+        self.flow_keys_new = ...
+        self.flow_values_new = ...
+
+    def __dict__(self) -> dict[str, Any]:
+        flow_keys: list[str] = self.flow.keys()
+        flow_values: list[Any] = self.flow.values()
+        return {k:v for k, v in zip(flow_keys, flow_values)}
 
 # Main capture loop
 captured_flows: list[Any] = []
