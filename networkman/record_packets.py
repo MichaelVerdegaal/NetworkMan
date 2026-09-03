@@ -1,6 +1,4 @@
-from nfstream.flow import NFlow
-
-
+from collections import defaultdict
 from typing import Any
 
 import polars as pl
@@ -31,38 +29,22 @@ my_streamer: NFStreamer = NFStreamer(
     max_nflows=MAX_NFLOWS,
     active_timeout=ACTIVE_TIMEOUT_S,
     idle_timeout=IDLE_TIMEOUT_S,
-    system_visibility_mode=1 if True else 0,
+    system_visibility_mode=1 if SYSTEM_PROCESS_MAPPING else 0,
 )
 
 
-# Custom flow wrapper class
-class FlowPlus:
-    def __init__(self, flow: NFlow):
-        self.flow: NFlow = flow
-
-        # TODO: 
-        self.flow_dict_original = ...
-        self.flow_keys_new = ...
-        self.flow_values_new = ...
-
-    def __dict__(self) -> dict[str, Any]:
-        flow_keys: list[str] = self.flow.keys()
-        flow_values: list[Any] = self.flow.values()
-        return {k:v for k, v in zip(flow_keys, flow_values)}
-
 # Main capture loop
-captured_flows: list[Any] = []
-flow_keys: list[str] | None = None
+flow_dict: defaultdict[str, list[Any]] = defaultdict(list)
 
 for flow in my_streamer:
     flow: NFlow
     logger.info(f"\tSaving flow {flow.id}")
 
-    # All keys are same for every flow, we just need to set it once
-    if not flow_keys:
-        flow_keys: list[str] = flow.keys()
-        flow_keys.extend(["host_pair", "conversation_key"])
+    # Add flow values to dictionary
+    flow_keys: list[str] = flow.keys()
     flow_values: list[Any] = flow.values()
+    for k, v in zip(flow_keys, flow_values, strict=True):
+        flow_dict[k].append(v)
 
     # Construct host pair
     endpoint_a: str = f"{flow.src_ip}|{flow.src_port}"
@@ -74,21 +56,19 @@ for flow in my_streamer:
 
     # Remove port number for host pair
     host_pair: str = f"{left.split('|')[0]}<->{right.split('|')[0]}"
-    logger.debug(f"{host_pair=}")
+    flow_dict["host_pair"].append(host_pair)
 
     # Construct conversation key
     conversation_key = f"{left}<->{right}/{flow.protocol}/{flow.vlan_id}"
     if flow.tunnel_id:
         conversation_key += f"/{flow.tunnel_id}"
-    logger.debug(f"{conversation_key=}")
+    flow_dict["conversation_key"].append(conversation_key)
 
-    flow_values.extend([host_pair, conversation_key])
-    captured_flows.append(flow_values)
 logger.info("\nAll flows captured, now saving data...")
 
 
 # Construct dataframe
-df: pl.DataFrame = pl.DataFrame(captured_flows, schema=flow_keys, orient="row")
+df: pl.DataFrame = pl.DataFrame(flow_dict)
 
 # Humanized version of protocol number
 df: DataFrame = df.with_columns(
