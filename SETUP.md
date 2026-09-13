@@ -1,21 +1,12 @@
 # How to set up this project
 
-## General use
+This describes how to set up this project for development.
 
-### Requirements
+General instructions are not available yet, and will come later.
 
-- [UV package manager](https://docs.astral.sh)
-- Device running a Linux OS
+## Requirements
 
-### Steps
-
-1. Clone the repository
-2. Run `uv sync --no-dev` to create a virtual environment and install dependencies
-3. TODO: once application develops more.
-
-## Development
-
-### Requirements
+### Backend
 
 - [UV package manager](https://docs.astral.sh)
 - [ruff](https://github.com/astral-sh/ruff) (`uv tool install ruff`)
@@ -23,9 +14,14 @@
 - [lychee](https://github.com/lycheeverse/lychee) (`uv tool install lychee`)
 - Device running a Linux OS
 
-### Steps
+### Frontend
+
+- Node.JS version 24
+- [Bun](https://bun.com/docs)
+
+## Steps
 
 1. Clone the repository
-2. Run `prek install` to install hooks which run each `git commit`.
+2. Run `prek install` to install the hooks which run each `git commit`.
 3. Run `uv sync --dev` to create a virtual environment and install dependencies
 4. TODO: once application develops more.
