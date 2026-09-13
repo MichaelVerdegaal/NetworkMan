@@ -1,6 +1,3 @@
-from nfstream.flow import NFlow
-
-
 from typing import Any
 
 import polars as pl
@@ -19,7 +16,7 @@ N_DISSECTIONS: int = 1
 ACTIVE_TIMEOUT_S = 60
 IDLE_TIMEOUT_S = 5
 PROMISCUOUS_MODE_ENABLED: bool = False
-SYSTEM_PROCESS_MAPPING: bool = True
+SYSTEM_PROCESS_MAPPING: bool = False
 
 # https://www.nfstream.org/docs/api#nfstreamer
 logger.info(f"Capturing flows from '{SOURCE}'")
@@ -31,24 +28,9 @@ my_streamer: NFStreamer = NFStreamer(
     max_nflows=MAX_NFLOWS,
     active_timeout=ACTIVE_TIMEOUT_S,
     idle_timeout=IDLE_TIMEOUT_S,
-    system_visibility_mode=1 if True else 0,
+    system_visibility_mode=1 if SYSTEM_PROCESS_MAPPING else 0,
 )
 
-
-# Custom flow wrapper class
-class FlowPlus:
-    def __init__(self, flow: NFlow):
-        self.flow: NFlow = flow
-
-        # TODO: 
-        self.flow_dict_original = ...
-        self.flow_keys_new = ...
-        self.flow_values_new = ...
-
-    def __dict__(self) -> dict[str, Any]:
-        flow_keys: list[str] = self.flow.keys()
-        flow_values: list[Any] = self.flow.values()
-        return {k:v for k, v in zip(flow_keys, flow_values)}
 
 # Main capture loop
 captured_flows: list[Any] = []
