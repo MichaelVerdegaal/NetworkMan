@@ -6,35 +6,20 @@ from nfstream import NFStreamer
 from nfstream.flow import NFlow
 from polars.dataframe.frame import DataFrame
 
+from networkman.capture import init_streamer
 from networkman.config import OUTPUT_DIR, OUTPUT_FILEPATH
 from networkman.constants import DATETIME_COLS, PROTOCOL_NAMES
 
-SOURCE: str = "enp34s0"
-MAX_NFLOWS: int = 100
-N_METERS: int = 1
-N_DISSECTIONS: int = 1
-ACTIVE_TIMEOUT_S = 60
-IDLE_TIMEOUT_S = 5
-PROMISCUOUS_MODE_ENABLED: bool = False
-SYSTEM_PROCESS_MAPPING: bool = False
-
-# https://www.nfstream.org/docs/api#nfstreamer
-logger.info(f"Capturing flows from '{SOURCE}'")
-my_streamer: NFStreamer = NFStreamer(
-    source=SOURCE,
-    promiscuous_mode=PROMISCUOUS_MODE_ENABLED,
-    n_dissections=N_DISSECTIONS,
-    n_meters=N_METERS,
-    max_nflows=MAX_NFLOWS,
-    active_timeout=ACTIVE_TIMEOUT_S,
-    idle_timeout=IDLE_TIMEOUT_S,
-    system_visibility_mode=1 if SYSTEM_PROCESS_MAPPING else 0,
-)
+# Constants
+SOURCE: str = (OUTPUT_DIR / "capture.pcap").as_posix()
+# SOURCE: str = "enp34s0"
 
 
 # Main capture loop
 captured_flows: list[Any] = []
 flow_keys: list[str] | None = None
+my_streamer: NFStreamer = init_streamer(capture_source=SOURCE)
+logger.info(f"Capturing flows from '{SOURCE}'")
 
 for flow in my_streamer:
     flow: NFlow
@@ -47,7 +32,7 @@ for flow in my_streamer:
     flow_values: list[Any] = flow.values()
 
     # Construct host pair
-    endpoint_a: str = f"{flow.src_ip}|{flow.sjrc_port}"
+    endpoint_a: str = f"{flow.src_ip}|{flow.src_port}"
     endpoint_b: str = f"{flow.dst_ip}|{flow.dst_port}"
 
     left, right = endpoint_a, endpoint_b
