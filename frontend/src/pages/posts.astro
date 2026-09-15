@@ -1,0 +1,26 @@
+---
+const pageTitle = "Posts"
+
+const pageList = [
+  {name: "post 1", path: "/posts/post-1"},
+  {name: "post 2", path: "/posts/post-2"},
+]
+
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="generator" content="{Astro.generator}" />
+		<title>{pageTitle}</title>
+	</head>
+	<body>
+        <h1>Index</h1>
+		<ul>
+			<li><a href={pageList[0].path}>{pageList[0].name}</a></li>
+			<li><a href={pageList[1].path}>{pageList[1].name}</a></li>
+		</ul>
+	</body>
+</html>
