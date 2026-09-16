@@ -1,4 +1,8 @@
 ---
+import '../styles/global.css';
+
+import Navigation from '../components/Navigation.astro';
+
 const pageTitle = "Posts"
 
 const pageList = [
@@ -14,10 +18,11 @@ const pageList = [
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<meta name="viewport" content="width=device-width" />
 		<meta name="generator" content="{Astro.generator}" />
+		<Navigation/>
 		<title>{pageTitle}</title>
 	</head>
 	<body>
-        <h1>Index</h1>
+        <h1>{pageTitle}</h1>
 		<ul>
 			<li><a href={pageList[0].path}>{pageList[0].name}</a></li>
 			<li><a href={pageList[1].path}>{pageList[1].name}</a></li>
