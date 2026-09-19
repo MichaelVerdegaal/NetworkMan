@@ -8,7 +8,7 @@ from polars.dataframe.frame import DataFrame
 
 from networkman.capture import init_streamer
 from networkman.config import OUTPUT_DIR, OUTPUT_FILEPATH
-from networkman.constants import DATETIME_COLS, PROTOCOL_NAMES
+from networkman.constants import FLOW_DATETIME_COLS, PROTOCOL_NAMES
 
 # Constants
 SOURCE: str = (OUTPUT_DIR / "capture.pcap").as_posix()
@@ -65,7 +65,9 @@ df: DataFrame = df.with_columns(
 )
 
 # Convert Unix timestamp columns to human-readable datetime format
-df = df.with_columns(pl.col(DATETIME_COLS).cast(pl.Datetime("ms", "Europe/Amsterdam")))
+df = df.with_columns(
+    pl.col(FLOW_DATETIME_COLS).cast(pl.Datetime("ms", "Europe/Amsterdam"))
+)
 
 # Replace empty string with None, for better statistics
 df = df.with_columns(pl.col(pl.String).replace("", None))

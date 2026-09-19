@@ -1,11 +1,28 @@
 # For the export from record_packets.py
-DATETIME_COLS: list[str] = [
+FLOW_DATETIME_COLS: list[str] = [
     "bidirectional_first_seen_ms",
     "bidirectional_last_seen_ms",
     "src2dst_first_seen_ms",
     "src2dst_last_seen_ms",
     "dst2src_first_seen_ms",
     "dst2src_last_seen_ms",
+]
+
+FLOW_STRING_COLUMNS: list[str] = [
+    "src_ip",
+    "src_mac",
+    "src_oui",
+    "dst_ip",
+    "dst_mac",
+    "dst_oui",
+    "protocol",
+    "application_name",
+    "application_category_name",
+    "requested_server_name",
+    "client_fingerprint",
+    "server_fingerprint",
+    "user_agent",
+    "content_type",
 ]
 
 PROTOCOL_NAMES: dict[int, str] = {
