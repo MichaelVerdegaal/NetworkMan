@@ -5,7 +5,6 @@ description = "Personal network traffic analyzer"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "duckdb>=1.5.5",
     "ifaddr>=0.2.0",
     "jupyter>=1.1.1",
     "loguru>=0.7.3",
