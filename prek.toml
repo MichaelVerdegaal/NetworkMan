@@ -1,9 +1,10 @@
 [[repos]]
 repo = "https://github.com/astral-sh/ruff-pre-commit"
-rev = "v0.15.17"
+rev = "v0.15.17" # Ruff version.
 hooks = [
   # Run the linter.
   { id = "ruff-check", args = ["--fix"], types_or = ["python", "pyi"] },
+
   # Run the formatter.
   { id = "ruff-format", types_or = ["python", "pyi"] },
 ]
@@ -12,7 +13,11 @@ hooks = [
 repo = "https://github.com/hukkin/mdformat"
 rev = "1.0.0"
 hooks = [
-  { id = "mdformat", args = ["--number"], additional_dependencies = [
+  { id = "mdformat", args = [
+    "--number",
+    "--wrap",
+    "no",
+  ], additional_dependencies = [
     # Zensical/MKDocs plugin for mdformat
     "mdformat-mkdocs[recommended]",
   ] },
@@ -27,6 +32,19 @@ hooks = [
     "--offline",
     "-f",
     "compact",
-    ".",
+    "docs",
   ], pass_filenames = false },
+]
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "end-of-file-fixer", exclude_types = [
+    "csv",
+  ] },
+  { id = "trailing-whitespace" },
+  { id = "check-json" },
+  { id = "check-yaml" },
+  { id = "check-toml" },
+  { id = "detect-private-key" },
 ]
