@@ -10,10 +10,10 @@ from nfstream.flow import NFlow
 from networkman.capture import init_streamer
 from networkman.config import OUTPUT_DIR
 from networkman.constants import (
-    FLOW_APPLICATION_CONFIDENCE,
     FLOW_DATETIME_COLS,
-    FLOW_TUNNEL_ID,
     PROTOCOL_NAMES,
+    FlowApplicationConfidence,
+    FlowTunnelID,
 )
 
 # Constants
@@ -40,12 +40,12 @@ for flow in my_streamer:
     flow_dict["protocol"] = PROTOCOL_NAMES[flow_dict["protocol"]]
 
     # Make application_confidence human readable
-    flow_dict["application_confidence"] = FLOW_APPLICATION_CONFIDENCE[
+    flow_dict["application_confidence"] = FlowApplicationConfidence(
         flow_dict["application_confidence"]
-    ]
+    ).name
 
     # Make tunnel_id human readable
-    flow_dict["tunnel_id"] = FLOW_TUNNEL_ID[flow_dict["tunnel_id"]]
+    flow_dict["tunnel_id"] = FlowTunnelID(flow_dict["tunnel_id"]).name
 
     # Cast Unix timestamp columns to human readable datetime format
     for colname in flow_dict.keys() & FLOW_DATETIME_COLS:

@@ -1,4 +1,22 @@
-# For the export from record_packets.py
+from enum import Enum
+
+
+class FlowApplicationConfidence(Enum):
+    UNKNOWN = 0
+    L4_PORTS = 1
+    PARTIAL_INCOMPLETE_DPI_INFORMATION = 3
+    LRU_CACHE_WITH_PARTIAL_INCOMPLETE_DPI_INFORMATION = 4
+    SOME_LRU_CACHE = 5
+    DEEP_PACKET_INSPECTION = 6
+
+
+class FlowTunnelID(Enum):
+    NO_TUNNEL = 0
+    GTP = 1
+    CAPWAP = 2
+    TZSP = 3
+
+
 FLOW_DATETIME_COLS: list[str] = [
     "bidirectional_first_seen_ms",
     "bidirectional_last_seen_ms",
@@ -24,17 +42,6 @@ FLOW_STRING_COLUMNS: list[str] = [
     "user_agent",
     "content_type",
 ]
-
-FLOW_APPLICATION_CONFIDENCE: dict[int, str] = {
-    0: "Unknown",
-    1: "L4 ports",
-    3: "Partial/incomplete DPI information",
-    4: "LRU cache with partial/incomplete DPI information",
-    5: "Some LRU cache (i.e. correlation among sessions)",
-    6: "Deep packet inspection",
-}
-
-FLOW_TUNNEL_ID: dict[int, str] = {0: "No tunnel", 1: "GTP", 2: "CAPWAP", 3: "TZSP"}
 
 PROTOCOL_NAMES: dict[int, str] = {
     0: "HOPOPT",
