@@ -21,7 +21,15 @@ General instructions are not available yet, and will come later.
 
 ## Steps
 
+### Backend
+
 1. Clone the repository
 2. Run `prek install` to install the hooks which run each `git commit`.
-3. Run `uv sync --dev` to create a virtual environment and install dependencies
+3. Run `uv sync` to create a virtual environment and install dependencies
 4. TODO: once application develops more.
+
+### Frontend
+
+1. Clone the repository
+2. Run `bun install` to install the frontend dependencies
+3. Run `bun astro dev` to start the development server

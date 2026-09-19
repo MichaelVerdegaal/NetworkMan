@@ -19,7 +19,7 @@ SOURCE: str = (OUTPUT_DIR / "capture.pcap").as_posix()
 captured_flows: list[Any] = []
 flow_keys: list[str] | None = None
 my_streamer: NFStreamer = init_streamer(capture_source=SOURCE)
-logger.info(f"Capturing flows from '{SOURCE}'")
+logger.info(f"Capturing flows from'{SOURCE}'")
 
 for flow in my_streamer:
     flow: NFlow
