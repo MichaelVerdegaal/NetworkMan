@@ -25,6 +25,17 @@ FLOW_STRING_COLUMNS: list[str] = [
     "content_type",
 ]
 
+FLOW_APPLICATION_CONFIDENCE: dict[int, str] = {
+    0: "Unknown",
+    1: "L4 ports",
+    3: "Partial/incomplete DPI information",
+    4: "LRU cache with partial/incomplete DPI information",
+    5: "Some LRU cache (i.e. correlation among sessions)",
+    6: "Deep packet inspection",
+}
+
+FLOW_TUNNEL_ID: dict[int, str] = {0: "No tunnel", 1: "GTP", 2: "CAPWAP", 3: "TZSP"}
+
 PROTOCOL_NAMES: dict[int, str] = {
     0: "HOPOPT",
     1: "ICMP",

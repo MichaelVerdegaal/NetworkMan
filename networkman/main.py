@@ -2,13 +2,19 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import polars as pl
 from loguru import logger
 from nfstream import NFStreamer
 from nfstream.flow import NFlow
 
 from networkman.capture import init_streamer
 from networkman.config import OUTPUT_DIR
-from networkman.constants import FLOW_DATETIME_COLS, FLOW_STRING_COLUMNS, PROTOCOL_NAMES
+from networkman.constants import (
+    FLOW_APPLICATION_CONFIDENCE,
+    FLOW_DATETIME_COLS,
+    FLOW_TUNNEL_ID,
+    PROTOCOL_NAMES,
+)
 
 # Constants
 SOURCE: str = (OUTPUT_DIR / "capture.pcap").as_posix()
@@ -21,9 +27,9 @@ my_streamer: NFStreamer = init_streamer(
 )
 logger.info(f"Capturing flows from'{SOURCE}'")
 
+captured_flows: list[dict[str, Any]] = []
 for flow in my_streamer:
     flow: NFlow
-    logger.info(f"\tSaving flow {flow.id}")
 
     # All keys are same for every flow, we just need to set it once
     flow_keys: list[str] = flow.keys()
@@ -33,15 +39,22 @@ for flow in my_streamer:
     # Make protocol human readable
     flow_dict["protocol"] = PROTOCOL_NAMES[flow_dict["protocol"]]
 
+    # Make application_confidence human readable
+    flow_dict["application_confidence"] = FLOW_APPLICATION_CONFIDENCE[
+        flow_dict["application_confidence"]
+    ]
+
+    # Make tunnel_id human readable
+    flow_dict["tunnel_id"] = FLOW_TUNNEL_ID[flow_dict["tunnel_id"]]
+
     # Cast Unix timestamp columns to human readable datetime format
     for colname in flow_dict.keys() & FLOW_DATETIME_COLS:
         flow_dict[colname] = datetime.fromtimestamp(
             flow_dict[colname] / 1000, tz=TIMEZONE
         )
 
-    # Set empty string values to None
-    for colname in flow_dict.keys() & FLOW_STRING_COLUMNS:
-        if not flow_dict[colname]:
-            flow_dict[colname] = None
+    logger.info(f"\tSaving flow {flow.id}")
+    captured_flows.append(flow_dict)
 
-    print(flow_dict)
+df: pl.DataFrame = pl.DataFrame(captured_flows)
+print(df)
