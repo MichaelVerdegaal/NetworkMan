@@ -8,7 +8,7 @@ from nfstream import NFStreamer
 from nfstream.flow import NFlow
 
 from networkman.capture import init_streamer
-from networkman.config import OUTPUT_DIR
+from networkman.config import OUTPUT_DIR, OUTPUT_FILEPATH
 from networkman.constants import (
     FLOW_DATETIME_COLS,
     PROTOCOL_NAMES,
@@ -49,8 +49,9 @@ for flow in my_streamer:
 
     # Cast Unix timestamp columns to human readable datetime format
     for colname in flow_dict.keys() & FLOW_DATETIME_COLS:
-        flow_dict[colname] = datetime.fromtimestamp(
-            flow_dict[colname] / 1000, tz=TIMEZONE
+        timestamp_ms: Any = flow_dict.pop(colname)
+        flow_dict[colname.removesuffix("_ms")] = datetime.fromtimestamp(
+            timestamp_ms / 1000, tz=TIMEZONE
         )
 
     logger.info(f"\tSaving flow {flow.id}")
@@ -58,3 +59,7 @@ for flow in my_streamer:
 
 df: pl.DataFrame = pl.DataFrame(captured_flows)
 print(df)
+
+# Save dataframe
+df.write_parquet(OUTPUT_FILEPATH)
+logger.info(f"Data saved to {OUTPUT_FILEPATH}!")
