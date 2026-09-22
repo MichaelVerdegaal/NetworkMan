@@ -1,4 +1,5 @@
 import sqlite3
+from pathlib import Path
 
 from loguru import logger
 
@@ -20,15 +21,34 @@ def _read_sql_file(filename: str) -> str:
     """Read the contents of a SQL file from the queries directory."""
     if not QUERIES_PATH.exists():
         raise FileNotFoundError(f"Query file {filename} not found.")
-    filepath = QUERIES_PATH / filename
+    filepath: Path = QUERIES_PATH / filename
     with open(filepath) as f:
         return f.read()
 
 
 def _create_table_flows(conn: sqlite3.Connection) -> None:
     """Create main db table for capture flows from NFStream"""
-    sql = _read_sql_file("create_table_flows.sql")
+    sql: str = _read_sql_file("create_table_flows.sql")
     _ = conn.execute(sql)
+
+
+def insert_flow(conn: sqlite3.Connection, **sql_params) -> None:
+    sql: str = _read_sql_file("insert_flows.sql")
+
+    # Start a transaction
+    cursor = conn.cursor()
+    conn.execute("BEGIN TRANSACTION;")
+    try:
+        # Execute multiple insert queries
+        cursor.execute(sql, sql_params)
+        # Commit the changes
+        conn.commit()
+    except sqlite3.Error as e:
+        # Rollback the transaction if any error occurs
+        conn.rollback()
+        logger.error(f"An error occurred: {e}")
+    finally:
+        cursor.close()
 
 
 def init_db() -> None:

@@ -1,9 +1,9 @@
 CREATE TABLE flows (
     src_ip TEXT,
-    src_port TEXT,
+    src_port INTEGER,
     src_mac TEXT,
     dst_ip TEXT,
-    dst_port TEXT,
+    dst_port INTEGER,
     dst_mac TEXT,
     protocol TEXT,
     bidirectional_first_seen TEXT,
