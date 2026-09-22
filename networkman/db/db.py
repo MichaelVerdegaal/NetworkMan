@@ -1,6 +1,8 @@
 import sqlite3
 
-from networkman.config import DB_PATH
+from loguru import logger
+
+from networkman.config import DB_PATH, QUERIES_PATH
 
 
 def get_connection() -> sqlite3.Connection:
@@ -14,31 +16,30 @@ def get_connection() -> sqlite3.Connection:
     return conn
 
 
-def create_table_flows(conn: sqlite3.Connection) -> None:
+def _read_sql_file(filename: str) -> str:
+    """Read the contents of a SQL file from the queries directory."""
+    if not QUERIES_PATH.exists():
+        raise FileNotFoundError(f"Query file {filename} not found.")
+    filepath = QUERIES_PATH / filename
+    with open(filepath) as f:
+        return f.read()
+
+
+def _create_table_flows(conn: sqlite3.Connection) -> None:
     """Create main db table for capture flows from NFStream"""
-    _ = conn.execute(
-        """
-        CREATE TABLE flows (
-            src_ip TEXT,
-            src_port TEXT,
-            src_mac TEXT,
-            dst_ip TEXT,
-            dst_port TEXT,
-            dst_mac TEXT,
-            protocol TEXT,
-            bidirectional_first_seen TEXT,
-            bidirectional_last_seen TEXT,
-            PRIMARY KEY (bidirectional_first_seen, bidirectional_last_seen, src_ip, src_port, dst_ip, dst_port)
-        )
-        """
-    )
+    sql = _read_sql_file("create_table_flows.sql")
+    _ = conn.execute(sql)
 
 
 def init_db() -> None:
     """Initializes the database if it doesn't exist yet."""
     if not DB_PATH.exists():
+        logger.info(f"Initializing database at {DB_PATH}")
         # WAL is persistent (lives in the DB file), so set it once.
         with sqlite3.connect(str(DB_PATH), autocommit=True) as conn:
             conn.execute("PRAGMA journal_mode = WAL")
-            create_table_flows(conn)
+            _create_table_flows(conn)
             conn.commit()
+        logger.info(f"Database initialized at {DB_PATH}")
+    else:
+        logger.info(f"Databases found at {DB_PATH}")

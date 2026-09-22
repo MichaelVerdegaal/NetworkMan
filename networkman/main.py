@@ -15,6 +15,10 @@ from networkman.constants import (
     FlowApplicationConfidence,
     FlowTunnelID,
 )
+from networkman.db import init_db
+
+# Set up database
+init_db()
 
 # Constants
 SOURCE: str = (OUTPUT_DIR / "capture.pcap").as_posix()

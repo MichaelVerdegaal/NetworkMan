@@ -51,3 +51,11 @@ hooks = [
   { id = "check-toml" },
   { id = "detect-private-key" },
 ]
+
+[[repos]]
+repo = "https://github.com/sqlfluff/sqlfluff"
+rev = "4.3.0" # SQLFluff version.
+hooks = [
+  { id = "sqlfluff-lint" },
+  { id = "sqlfluff-fix" },
+]

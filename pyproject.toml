@@ -25,3 +25,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["networkman"]
+
+[tool.sqlfluff.core]
+dialect = "sqlite"
+templater = "placeholder"
+
+[tool.sqlfluff.templater.placeholder]
+param_style = "colon"
