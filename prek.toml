@@ -24,16 +24,19 @@ hooks = [
 ]
 
 [[repos]]
-repo = "https://github.com/lycheeverse/lychee.git"
-rev = "v0.15.1"
+repo = "local"
 hooks = [
-  { id = "lychee", args = [
+  # lychee is a Rust binary; the lychee-bin wheel ships it, so prek installs it
+  # into a managed environment instead of needing it on PATH.
+  { id = "lychee", name = "lychee", entry = "lychee", language = "python", additional_dependencies = [
+    "lychee-bin==0.24.2",
+  ], args = [
     "--no-progress",
     "--offline",
     "-f",
     "compact",
-    "docs",
-  ], pass_filenames = false },
+    "./",
+  ], pass_filenames = false, always_run = true },
 ]
 
 [[repos]]
