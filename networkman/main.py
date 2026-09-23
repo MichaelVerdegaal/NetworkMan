@@ -58,7 +58,7 @@ for flow in my_streamer:
         timestamp_ms: Any = flow_dict.pop(colname)
         flow_dict[colname.removesuffix("_ms")] = datetime.fromtimestamp(
             timestamp_ms / 1000, tz=TIMEZONE
-        )
+        ).isoformat(timespec="milliseconds")
 
     logger.info(f"\tSaving flow {flow.id}")
     captured_flows.append(flow_dict)
@@ -79,5 +79,5 @@ df: pl.DataFrame = pl.DataFrame(captured_flows)
 print(df)
 
 # Save dataframe
-df.write_parquet(OUTPUT_FILEPATH)
+# df.write_parquet(OUTPUT_FILEPATH)
 logger.info(f"Data saved to {OUTPUT_FILEPATH}!")
