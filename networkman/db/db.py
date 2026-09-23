@@ -37,7 +37,6 @@ def insert_flow(conn: sqlite3.Connection, **sql_params) -> None:
 
     # Start a transaction
     cursor = conn.cursor()
-    conn.execute("BEGIN TRANSACTION;")
     try:
         # Execute multiple insert queries
         cursor.execute(sql, sql_params)
