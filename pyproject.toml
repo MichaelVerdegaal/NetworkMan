@@ -12,6 +12,13 @@ dependencies = [
     "polars[pyarrow]>=1.44.1",
 ]
 
+
+[dependency-groups]
+backend = [
+    "fastapi>=0.141.1",
+]
+
+
 [tool.ruff]
 line-length = 88
 
