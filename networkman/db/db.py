@@ -25,15 +25,9 @@ def _read_sql_file(filename: str) -> str:
     with open(filepath) as f:
         return f.read()
 
-
-def _create_table_flows(conn: sqlite3.Connection) -> None:
-    """Create main db table for capture flows from NFStream"""
-    sql: str = _read_sql_file("create_table_flows.sql")
-    _ = conn.execute(sql)
-
-
-def insert_flow(conn: sqlite3.Connection, **sql_params) -> None:
-    sql: str = _read_sql_file("insert_flows.sql")
+def insert_query(conn: sqlite3.Connection, sql_file: str, **sql_params) -> None:
+    """Helper function around an INSERT statement type SQL query"""
+    sql: str = _read_sql_file(sql_file)
 
     # Start a transaction
     cursor = conn.cursor()
@@ -48,6 +42,12 @@ def insert_flow(conn: sqlite3.Connection, **sql_params) -> None:
         logger.error(f"An error occurred: {e}")
     finally:
         cursor.close()
+
+
+def _create_table_flows(conn: sqlite3.Connection) -> None:
+    """Create main db table for capture flows from NFStream"""
+    sql: str = _read_sql_file("create_table_flows.sql")
+    _ = conn.execute(sql)
 
 
 def init_db() -> None:

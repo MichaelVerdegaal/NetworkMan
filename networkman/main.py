@@ -16,7 +16,7 @@ from networkman.constants import (
     FlowTunnelID,
 )
 from networkman.db import get_connection, init_db
-from networkman.db.db import insert_flow
+from networkman.db import insert_flow
 
 # Set up database
 init_db()
