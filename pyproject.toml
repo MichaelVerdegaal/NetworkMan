@@ -15,7 +15,7 @@ dependencies = [
 
 [dependency-groups]
 backend = [
-    "fastapi>=0.141.1",
+    "fastapi[standard]>=0.141.1",
 ]
 
 
