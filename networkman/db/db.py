@@ -1,5 +1,6 @@
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 from loguru import logger
 
@@ -9,7 +10,7 @@ from networkman.config import DB_PATH, QUERIES_PATH
 def get_connection() -> sqlite3.Connection:
     """Get a new database connection with proper PRAGMA settings."""
     conn = sqlite3.connect(str(DB_PATH), autocommit=True)
-    # Set outside a transaction, then switch to PEP 249 control.
+    # Set outside a transaction, then switch autocommit to off
     conn.execute("PRAGMA busy_timeout = 5000")
     conn.execute("PRAGMA synchronous = NORMAL")
     conn.execute("PRAGMA foreign_keys = ON")
@@ -24,6 +25,7 @@ def _read_sql_file(filename: str) -> str:
     filepath: Path = QUERIES_PATH / filename
     with open(filepath) as f:
         return f.read()
+
 
 def insert_query(conn: sqlite3.Connection, sql_file: str, **sql_params) -> None:
     """Helper function around an INSERT statement type SQL query"""
@@ -40,6 +42,17 @@ def insert_query(conn: sqlite3.Connection, sql_file: str, **sql_params) -> None:
         # Rollback the transaction if any error occurs
         conn.rollback()
         logger.error(f"An error occurred: {e}")
+    finally:
+        cursor.close()
+
+
+def select_query(conn: sqlite3.Connection, sql_file: str, **sql_params) -> list[Any]:
+    """Helper function around a SELECT statement type SQL query"""
+    sql: str = _read_sql_file(sql_file)
+    cursor = conn.cursor()
+    try:
+        cursor.execute(sql, sql_params)
+        return cursor.fetchall()
     finally:
         cursor.close()
 

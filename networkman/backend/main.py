@@ -1,8 +1,12 @@
 from fastapi import FastAPI
 
+from networkman.db import get_connection, select_flows
+
 app = FastAPI()
 
 
-@app.get("/")
+@app.get("/flows")
 async def root():
-    return {"message": "Hello World"}
+    conn = get_connection()
+    flows = select_flows(conn)
+    return {"flows": flows}

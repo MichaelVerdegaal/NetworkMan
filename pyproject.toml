@@ -14,10 +14,7 @@ dependencies = [
 
 
 [dependency-groups]
-backend = [
-    "fastapi[standard]>=0.141.1",
-]
-
+backend = ["fastapi[standard]>=0.141.1"]
 
 [tool.ruff]
 line-length = 88
@@ -39,3 +36,6 @@ templater = "placeholder"
 
 [tool.sqlfluff.templater.placeholder]
 param_style = "colon"
+
+[tool.fastapi]
+entrypoint = "networkman.backend.main:app"
