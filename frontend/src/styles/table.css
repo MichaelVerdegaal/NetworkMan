@@ -1,0 +1,22 @@
+table {
+	text-align: left;
+    border-collapse: collapse;
+}
+
+thead {
+	border-block-end: 2px solid;
+	background: rgb(229, 229, 229);
+    vertical-align: baseline;
+}
+
+th,
+td {
+	border: 1px solid lightgrey;
+	padding: 0.25rem 0.75rem;
+    vertical-align: bottom;
+}
+
+tfoot {
+	border-block: 2px solid;
+	background: rgb(229, 229, 229);
+}

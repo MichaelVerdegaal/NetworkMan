@@ -1,0 +1,36 @@
+---
+import "../styles/table.css";
+
+const response = await fetch("http://127.0.0.1:8000/flows");
+const data: { flows: unknown[][] } = await response.json();
+const flows = data.flows;
+---
+
+<!-- Data fetched at build time -->
+<table align="left">
+	<caption>All flows</caption>
+	<thead>
+		<tr>
+			<th scope="column">Source IP</th>
+			<th scope="column">Source port</th>
+			<th scope="column">Source MAC</th>
+			<th scope="column">Destination IP</th>
+			<th scope="column">Destination port</th>
+			<th scope="column">Destination MAC</th>
+			<th scope="column">Protocol</th>
+			<th scope="column">First seen packet</th>
+			<th scope="column">Last seen packet</th>
+		</tr>
+	</thead>
+	<tbody>
+		{
+			flows.map((flow) => (
+				<tr>
+					{flow.map((flowItem) => (
+						<td>{flowItem}</td>
+					))}
+				</tr>
+			))
+		}
+	</tbody>
+</table>
