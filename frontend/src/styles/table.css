@@ -1,16 +1,19 @@
 table {
+	background-color: var(--color-bg);
 	text-align: left;
     border-collapse: collapse;
 }
 
 thead {
+	color: var(--color-text-header);
 	border-block-end: 2px solid;
-	background: rgb(229, 229, 229);
+	background: var(--color-bg-accent);
     vertical-align: baseline;
 }
 
 th,
 td {
+	color: var(--color-text-body);
 	border: 1px solid lightgrey;
 	padding: 0.25rem 0.75rem;
     vertical-align: bottom;
@@ -18,5 +21,4 @@ td {
 
 tfoot {
 	border-block: 2px solid;
-	background: rgb(229, 229, 229);
 }
