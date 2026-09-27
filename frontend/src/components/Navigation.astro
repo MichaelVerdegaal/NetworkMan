@@ -2,7 +2,18 @@
 import "../styles/navbar.css";
 ---
 
-<div id="navbar" class="nav-links">
-	<a href="/">Home</a>
-	<a href="/about/">About</a>
-</div>
+<nav class="navigation">
+	<a href="/" class="navigation__brand">
+		<img src="/logo.png" id="nav-logo" alt="NetworkMan home" />
+	</a>
+
+	<div class="navigation__menu">
+		<ul id="menu" role="list">
+			<li><a href="/">Home</a></li>
+			<li><a href="/about/">About</a></li>
+		</ul>
+	</div>
+
+	<!-- For later -->
+	<!-- <div class="navigation__actions"></div> -->
+</nav>

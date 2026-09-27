@@ -12,6 +12,7 @@
 html {
   background-color: var(--color-bg);
 	font-family: 'Open Sans', sans-serif;
+  color-scheme: dark;
 }
 
 body {
