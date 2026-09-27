@@ -1,11 +1,12 @@
 .nav-links {
-display: block;
-position: static;
-width: auto;
-background: none;
+	display: block;
+	position: static;
+	width: auto;
+	background: none;
 }
 
 .nav-links a {
-display: inline-block;
-padding: 5px 50px 5px 0;
+    color: var(--color-text-dimmed);
+	display: inline-block;
+	padding: 10px 30px 10px 1rem;
 }

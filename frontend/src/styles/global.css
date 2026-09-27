@@ -1,12 +1,12 @@
 :root {
-  --color-primary: #fa8900;
-  --color-accent: #ffd500;
+  --color-primary: #71c174;
+  --color-accent: #5cf07c;
   --color-text-primary: #FFFFFF;
   --color-text-dimmed: #e2e4e9d1;
-  --color-bg: #111517;
-  --color-bg-secondary: #111113;
+  --color-bg: #0f0e0e;
+  --color-bg-secondary: #19191c;
   --color-border: #3c4047;
-  --color-header: #26282B;
+  --color-header: #0a0b0b;
 }
 
 html {
@@ -17,6 +17,9 @@ html {
 body {
   margin: 0;
   width: 100%;
+}
+
+main {
   padding: 1rem;
 }
 
@@ -45,10 +48,10 @@ a {
   text-decoration: none;
   font-weight: bold;
   text-transform: uppercase;
-  color: var(--color-text-primary);
+  color: var(--color-primary);
 }
 
 a:hover,
 a:focus {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
