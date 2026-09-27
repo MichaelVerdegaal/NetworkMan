@@ -1,24 +1,44 @@
 table {
 	background-color: var(--color-bg);
 	text-align: left;
-    border-collapse: collapse;
+	/* Separate borders let the rounded wrapper clip the table cleanly. */
+	border-collapse: separate;
+	border-spacing: 0;
+	width: 100%;
+}
+
+.table-container {
+	width: 100%;
+	border-radius: 10px;
+	/* Keep wide tables scrollable without changing page layout. */
+	overflow-x: auto;
+	border: 1px solid var(--color-border);
 }
 
 thead {
-	color: var(--color-text-header);
-	border-block-end: 2px solid;
-	background: var(--color-bg-accent);
+	color: var(--color-text-primary);
+	background: var(--color-bg-secondary);
     vertical-align: baseline;
 }
 
 th,
 td {
-	color: var(--color-text-body);
-	border: 1px solid lightgrey;
+	color: var(--color-text-primary);
+	/* The wrapper draws the outer frame; cells draw the inner grid. */
+	border-inline-end: 1px solid var(--color-border);
+	border-block-end: 1px solid var(--color-border);
 	padding: 0.25rem 0.75rem;
-    vertical-align: bottom;
+	vertical-align: bottom;
 }
 
-tfoot {
-	border-block: 2px solid;
+tr > :last-child {
+	border-inline-end: 0;
+}
+
+tbody tr:last-child > * {
+	border-block-end: 0;
+}
+
+tr:hover {
+	background-color: var(--color-bg-secondary);
 }

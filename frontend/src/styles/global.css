@@ -1,12 +1,12 @@
 :root {
   --color-primary: #fa8900;
   --color-accent: #ffd500;
-  --color-bg-accent: #0b0c0f;
-  --color-text-header: #FFFFFF;
-  --color-text-body: #e2e4e9d1;
-  --color-bg: #0D1016;
-  --color-bg-element2: #151B23;
-  --color-bg-header: #0a0c0e;
+  --color-text-primary: #FFFFFF;
+  --color-text-dimmed: #e2e4e9d1;
+  --color-bg: #111517;
+  --color-bg-secondary: #111113;
+  --color-border: #3c4047;
+  --color-header: #26282B;
 }
 
 html {
@@ -31,11 +31,11 @@ h3,
 h4,
 h5,
 h6 {
-  color: var(--color-text-header);
+  color: var(--color-text-primary);
 }
 
 p {
-  color: var(--color-text-body);
+  color: var(--color-text-primary);
 }
 
 
@@ -45,7 +45,7 @@ a {
   text-decoration: none;
   font-weight: bold;
   text-transform: uppercase;
-  color: var(--color-text-body);
+  color: var(--color-text-primary);
 }
 
 a:hover,

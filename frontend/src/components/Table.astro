@@ -7,29 +7,31 @@ const flows = data.flows;
 ---
 
 <!-- Data fetched at build time -->
-<table align="left">
-	<thead>
-		<tr>
-			<th scope="column">Source IP</th>
-			<th scope="column">Source port</th>
-			<th scope="column">Source MAC</th>
-			<th scope="column">Destination IP</th>
-			<th scope="column">Destination port</th>
-			<th scope="column">Destination MAC</th>
-			<th scope="column">Protocol</th>
-			<th scope="column">First seen packet</th>
-			<th scope="column">Last seen packet</th>
-		</tr>
-	</thead>
-	<tbody>
-		{
-			flows.map((flow) => (
-				<tr>
-					{flow.map((flowItem) => (
-						<td>{flowItem}</td>
-					))}
-				</tr>
-			))
-		}
-	</tbody>
-</table>
+<div class="table-container">
+	<table>
+		<thead>
+			<tr>
+				<th scope="column">Source IP</th>
+				<th scope="column">Source port</th>
+				<th scope="column">Source MAC</th>
+				<th scope="column">Destination IP</th>
+				<th scope="column">Destination port</th>
+				<th scope="column">Destination MAC</th>
+				<th scope="column">Protocol</th>
+				<th scope="column">First seen packet</th>
+				<th scope="column">Last seen packet</th>
+			</tr>
+		</thead>
+		<tbody>
+			{
+				flows.map((flow) => (
+					<tr>
+						{flow.map((flowItem) => (
+							<td>{flowItem}</td>
+						))}
+					</tr>
+				))
+			}
+		</tbody>
+	</table>
+</div>
