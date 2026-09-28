@@ -20,9 +20,12 @@
 }
 
 .navigation__menu a {
-	display: inline-flex;
 	padding: 1rem 0;
     color: var(--color-text-dimmed);
+}
+
+.navigation__menu a[aria-current="page"] {
+    color: var(--color-primary);
 }
 
 #nav-logo {

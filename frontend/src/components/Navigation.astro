@@ -1,5 +1,14 @@
 ---
 import "../styles/navbar.css";
+
+const { pathname } = Astro.url;
+// For active nav item selection
+const currentPath = pathname.replace(/\/+$/, "") || "/";
+
+const navItems = [
+	{ endpoint: "/", text: "Home" },
+	{ endpoint: "/about", text: "About" },
+];
 ---
 
 <nav class="navigation">
@@ -9,8 +18,19 @@ import "../styles/navbar.css";
 
 	<div class="navigation__menu">
 		<ul id="menu" role="list">
-			<li><a href="/">Home</a></li>
-			<li><a href="/about/">About</a></li>
+			{
+				navItems.map((navItem) => {
+					const isActive = currentPath === navItem.endpoint;
+
+					return (
+						<li>
+							<a href={navItem.endpoint} aria-current={isActive ? "page" : undefined}>
+								{navItem.text}
+							</a>
+						</li>
+					);
+				})
+			}
 		</ul>
 	</div>
 
