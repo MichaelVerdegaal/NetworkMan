@@ -1,6 +1,8 @@
 import sqlite3
 from pathlib import Path
 
+import polars as pl
+from adbc_driver_sqlite import dbapi
 from loguru import logger
 
 from networkman.config import DB_PATH, QUERIES_PATH
@@ -10,10 +12,21 @@ def get_connection() -> sqlite3.Connection:
     """Get a new database connection with proper PRAGMA settings."""
     conn = sqlite3.connect(str(DB_PATH), autocommit=True)
     # Set outside a transaction, then switch autocommit to off
-    conn.execute("PRAGMA busy_timeout = 5000")
-    conn.execute("PRAGMA synchronous = NORMAL")
-    conn.execute("PRAGMA foreign_keys = ON")
+    _ = conn.execute("PRAGMA busy_timeout = 5000")
+    _ = conn.execute("PRAGMA synchronous = NORMAL")
+    _ = conn.execute("PRAGMA foreign_keys = ON")
     conn.autocommit = False
+    return conn
+
+
+def get_write_connection() -> dbapi.AdbcSqliteConnection:
+    """Open an ADBC SQLite connection for Polars database writes."""
+    conn = dbapi.connect(str(DB_PATH))
+    cursor = conn.cursor()
+    try:
+        _ = cursor.execute("PRAGMA busy_timeout = 5000")
+    finally:
+        cursor.close()
     return conn
 
 
@@ -26,23 +39,27 @@ def read_sql_file(filename: str) -> str:
         return f.read()
 
 
-def insert_query(conn: sqlite3.Connection, sql_file: str, **sql_params: object) -> None:
-    """Helper function around an INSERT statement type SQL query"""
-    sql: str = read_sql_file(sql_file)
+def read_dataframe(
+    conn: sqlite3.Connection, sql_file: str, **sql_params: object
+) -> pl.DataFrame:
+    """Read a SQL query into a Polars DataFrame."""
+    return pl.read_database(
+        query=read_sql_file(sql_file),
+        connection=conn,
+        execute_options={"parameters": sql_params},
+    )
 
-    # Start a transaction
-    cursor = conn.cursor()
-    try:
-        # Execute multiple insert queries
-        cursor.execute(sql, sql_params)
-        # Commit the changes
-        conn.commit()
-    except sqlite3.Error as e:
-        # Rollback the transaction if any error occurs
-        conn.rollback()
-        logger.error(f"An error occurred: {e}")
-    finally:
-        cursor.close()
+
+def write_dataframe(
+    conn: dbapi.AdbcSqliteConnection, dataframe: pl.DataFrame, table_name: str
+) -> int:
+    """Append a Polars DataFrame to an existing database table."""
+    return dataframe.write_database(
+        table_name=table_name,
+        connection=conn,
+        if_table_exists="append",
+        engine="adbc",
+    )
 
 
 def _create_table_flows(conn: sqlite3.Connection) -> None:
@@ -57,7 +74,7 @@ def init_db() -> None:
         logger.info(f"Initializing database at {DB_PATH}")
         # WAL is persistent (lives in the DB file), so set it once.
         with sqlite3.connect(str(DB_PATH), autocommit=True) as conn:
-            conn.execute("PRAGMA journal_mode = WAL")
+            _ = conn.execute("PRAGMA journal_mode = WAL")
             _create_table_flows(conn)
             conn.commit()
         logger.info(f"Database initialized at {DB_PATH}")
