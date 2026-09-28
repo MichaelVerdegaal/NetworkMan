@@ -29,4 +29,10 @@ def insert_flow(conn: dbapi.AdbcSqliteConnection, **sql_params: object) -> None:
 
 def select_flows(conn: sqlite3.Connection, **sql_params: object) -> pl.DataFrame:
     """Select flows as a Polars DataFrame."""
-    return read_dataframe(conn, "select_flows.sql", **sql_params)
+    df: pl.DataFrame = read_dataframe(conn, "select_flows.sql", **sql_params)
+    df: pl.DataFrame = df.with_columns(
+        pl.col(["bidirectional_first_seen", "bidirectional_last_seen"])
+        .str.to_datetime(time_unit="ms", time_zone="Europe/Amsterdam")
+        .dt.to_string(format="%Y-%m-%d %H:%M:%S")
+    )
+    return df
