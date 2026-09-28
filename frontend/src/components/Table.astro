@@ -1,9 +1,19 @@
 ---
 import "../styles/table.css";
 
-const response = await fetch("http://127.0.0.1:8000/flows");
-const data: { flows: unknown[][] } = await response.json();
-const flows = data.flows;
+type Flow = Record<string, string | number | null>;
+
+let flows: Flow[] = [];
+
+try {
+	const response = await fetch("http://127.0.0.1:8000/flows");
+	if (response.ok) {
+		const data = await response.json();
+		flows = Array.isArray(data.flows) ? data.flows : [];
+	}
+} catch (error) {
+	console.error("Unable to load flows from the API", error);
+}
 ---
 
 <!-- Data fetched at build time -->
@@ -24,11 +34,24 @@ const flows = data.flows;
 		</thead>
 		<tbody>
 			{
+				flows.length === 0 && (
+					<tr>
+						<td colspan="9">No flows found.</td>
+					</tr>
+				)
+			}
+			{
 				flows.map((flow) => (
 					<tr>
-						{flow.map((flowItem) => (
-							<td>{flowItem}</td>
-						))}
+						<td>{flow.src_ip ?? "—"}</td>
+						<td>{flow.src_port ?? "—"}</td>
+						<td>{flow.src_mac ?? "—"}</td>
+						<td>{flow.dst_ip ?? "—"}</td>
+						<td>{flow.dst_port ?? "—"}</td>
+						<td>{flow.dst_mac ?? "—"}</td>
+						<td>{flow.protocol ?? "—"}</td>
+						<td>{flow.bidirectional_first_seen ?? "—"}</td>
+						<td>{flow.bidirectional_last_seen ?? "—"}</td>
 					</tr>
 				))
 			}

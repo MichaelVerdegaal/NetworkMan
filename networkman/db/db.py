@@ -1,6 +1,5 @@
 import sqlite3
 from pathlib import Path
-from typing import Any
 
 from loguru import logger
 
@@ -18,7 +17,7 @@ def get_connection() -> sqlite3.Connection:
     return conn
 
 
-def _read_sql_file(filename: str) -> str:
+def read_sql_file(filename: str) -> str:
     """Read the contents of a SQL file from the queries directory."""
     if not QUERIES_PATH.exists():
         raise FileNotFoundError(f"Query file {filename} not found.")
@@ -27,9 +26,9 @@ def _read_sql_file(filename: str) -> str:
         return f.read()
 
 
-def insert_query(conn: sqlite3.Connection, sql_file: str, **sql_params) -> None:
+def insert_query(conn: sqlite3.Connection, sql_file: str, **sql_params: object) -> None:
     """Helper function around an INSERT statement type SQL query"""
-    sql: str = _read_sql_file(sql_file)
+    sql: str = read_sql_file(sql_file)
 
     # Start a transaction
     cursor = conn.cursor()
@@ -46,20 +45,9 @@ def insert_query(conn: sqlite3.Connection, sql_file: str, **sql_params) -> None:
         cursor.close()
 
 
-def select_query(conn: sqlite3.Connection, sql_file: str, **sql_params) -> list[Any]:
-    """Helper function around a SELECT statement type SQL query"""
-    sql: str = _read_sql_file(sql_file)
-    cursor = conn.cursor()
-    try:
-        cursor.execute(sql, sql_params)
-        return cursor.fetchall()
-    finally:
-        cursor.close()
-
-
 def _create_table_flows(conn: sqlite3.Connection) -> None:
     """Create main db table for capture flows from NFStream"""
-    sql: str = _read_sql_file("create_table_flows.sql")
+    sql: str = read_sql_file("create_table_flows.sql")
     _ = conn.execute(sql)
 
 

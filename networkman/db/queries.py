@@ -1,16 +1,19 @@
 import sqlite3
-from typing import Any
 
-from .db import insert_query
+import polars as pl
+
+from .db import insert_query, read_sql_file
 
 
-def insert_flow(conn: sqlite3.Connection, **sql_params) -> None:
+def insert_flow(conn: sqlite3.Connection, **sql_params: object) -> None:
     """Function that inserts new flow into database with parameters"""
     insert_query(conn, "insert_flows.sql", **sql_params)
 
 
-def select_flows(conn: sqlite3.Connection, **sql_params) -> list[tuple[Any, ...]]:
+def select_flows(conn: sqlite3.Connection, **sql_params: object) -> pl.DataFrame:
     """Function that selects all flows from the database"""
-    from .db import select_query
-
-    return select_query(conn, "select_flows.sql", **sql_params)
+    return pl.read_database(
+        query=read_sql_file("select_flows.sql"),
+        connection=conn,
+        execute_options={"parameters": sql_params},
+    )
