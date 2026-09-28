@@ -1,13 +1,16 @@
 .navigation {
-	display: flex;
-	align-items: center;
 	gap: 2rem;
+	display: grid;
+	grid-auto-flow: column;
+	align-items: center;
+	justify-content: start;
+	width: var(--content-width);
+	margin-inline: auto;
 }
 
 .navigation__brand {
 	display: inline-flex;
 	align-items: center;
-	padding: 0 0 0 1rem;
 }
 
 .navigation__menu ul {

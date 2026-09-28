@@ -7,6 +7,7 @@
   --color-bg-secondary: #19191c;
   --color-border: #3c4047;
   --color-header: #0a0b0b;
+  --content-width: min(100% - 2rem, 90rem);
 }
 
 html {
@@ -21,7 +22,9 @@ body {
 }
 
 main {
-  padding: 1rem;
+  width: var(--content-width);
+  margin-inline: auto;
+  padding-block: 1rem;
 }
 
 /* Prevent horizontal scrollbar */
