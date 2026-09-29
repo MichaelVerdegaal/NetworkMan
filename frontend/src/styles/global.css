@@ -8,6 +8,7 @@
   --color-border: #3c4047;
   --color-header: #0a0b0b;
   --content-width: min(100% - 2rem, 90rem);
+  accent-color: var(--color-accent);
 }
 
 html {
