@@ -35,7 +35,7 @@ General instructions are not available yet, and will come later.
 ### Installation
 
 1. Clone the repository
-2. `uv sync --group backend`
+2. `uv sync`
 3. `prek install` to install the prek hooks.
 
 ### Do a first capture
