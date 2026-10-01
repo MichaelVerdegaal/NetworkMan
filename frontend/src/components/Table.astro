@@ -1,9 +1,17 @@
 ---
 import "../styles/table.css";
 
-type Flow = Record<string, string | number | null>;
+const timestampFormatter = new Intl.DateTimeFormat("sv-SE", {
+	year: "numeric",
+	month: "2-digit",
+	day: "2-digit",
+	hour: "2-digit",
+	minute: "2-digit",
+	second: "2-digit",
+	hourCycle: "h23",
+});
 
-let flows: Flow[] = [];
+let flows = [];
 
 try {
 	const response = await fetch("http://127.0.0.1:8000/flows");
@@ -43,15 +51,17 @@ try {
 			{
 				flows.map((flow) => (
 					<tr>
-						<td>{flow.src_ip ?? "—"}</td>
-						<td>{flow.src_port ?? "—"}</td>
-						<td>{flow.src_mac ?? "—"}</td>
-						<td>{flow.dst_ip ?? "—"}</td>
-						<td>{flow.dst_port ?? "—"}</td>
-						<td>{flow.dst_mac ?? "—"}</td>
-						<td>{flow.protocol ?? "—"}</td>
-						<td>{flow.bidirectional_first_seen ?? "—"}</td>
-						<td>{flow.bidirectional_last_seen ?? "—"}</td>
+						<td>{flow.src_ip}</td>
+						<td>{flow.src_port}</td>
+						<td>{flow.src_mac}</td>
+						<td>{flow.dst_ip}</td>
+						<td>{flow.dst_port}</td>
+						<td>{flow.dst_mac}</td>
+						<td>{flow.protocol}</td>
+						<td>
+							{timestampFormatter.format(new Date(flow.bidirectional_first_seen))}
+						</td>
+						<td>{timestampFormatter.format(new Date(flow.bidirectional_last_seen))}</td>
 					</tr>
 				))
 			}
