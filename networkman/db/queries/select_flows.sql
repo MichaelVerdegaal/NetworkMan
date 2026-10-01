@@ -9,3 +9,6 @@ SELECT
     bidirectional_first_seen,
     bidirectional_last_seen
 FROM flows
+WHERE
+    src_ip LIKE :src_ip
+    OR dst_ip LIKE :dst_ip

@@ -12,6 +12,7 @@ dependencies = [
     "nfstream>=6.6.0",
     "polars>=1.44.2",
     "fastapi[standard]>=0.141.1",
+    "sqlmodel>=0.0.47",
 ]
 
 [tool.ruff]
