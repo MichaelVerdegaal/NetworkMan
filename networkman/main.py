@@ -15,11 +15,11 @@ from networkman.constants import (
     FlowApplicationConfidence,
     FlowTunnelID,
 )
-from networkman.db import get_write_connection, init_db, insert_flow
+from networkman.db import get_session, init_db, insert_flow
 
 # Set up database
 init_db()
-conn = get_write_connection()
+session = get_session()
 
 # Constants
 SOURCE: str = (OUTPUT_DIR / "capture.pcap").as_posix()
@@ -62,7 +62,7 @@ for flow in my_streamer:
     logger.info(f"\tSaving flow {flow.id}")
     captured_flows.append(flow_dict)
     insert_flow(
-        conn,
+        session,
         src_ip=flow_dict["src_ip"],
         src_port=flow_dict["src_port"],
         src_mac=flow_dict["src_mac"],
@@ -75,7 +75,7 @@ for flow in my_streamer:
     )
 
 df: pl.DataFrame = pl.DataFrame(captured_flows)
-conn.close()
+session.close()
 print(df)
 
 # Save dataframe
