@@ -1,8 +1,8 @@
 from .db import SessionFactory, engine, get_session, init_db
-from .models import FlowRecord
+from .models import Flow
 
 __all__ = [
-    "FlowRecord",
+    "Flow",
     "SessionFactory",
     "engine",
     "get_session",

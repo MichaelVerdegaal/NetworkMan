@@ -22,7 +22,12 @@ def _set_sqlite_pragmas(
     dbapi_connection: DBAPIConnection,
     _connection_record: ConnectionPoolEntry,
 ) -> None:
-    """Set SQLite PRAGMAs for each newly opened connection."""
+    """Set connection-local SQLite PRAGMAs for a newly opened connection.
+
+    Args:
+        dbapi_connection: Newly opened SQLite DB-API connection.
+        _connection_record: SQLAlchemy pool record associated with the connection.
+    """
     cursor = dbapi_connection.cursor()
     try:
         cursor.execute("PRAGMA journal_mode = WAL")
@@ -34,11 +39,18 @@ def _set_sqlite_pragmas(
 
 
 def init_db() -> None:
-    """Create database tables from the ORM metadata when absent."""
+    """Create mapped tables that do not already exist.
+
+    Existing tables and their rows are left unchanged.
+    """
     Base.metadata.create_all(engine)
 
 
 def get_session() -> Generator[Session]:
-    """Yield a session for one FastAPI request."""
+    """Provide a database session and close it after the request.
+
+    Yields:
+        Session: Open SQLAlchemy session bound to the application engine.
+    """
     with SessionFactory() as session:
         yield session

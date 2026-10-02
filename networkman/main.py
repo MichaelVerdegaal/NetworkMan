@@ -8,14 +8,14 @@ from nfstream.flow import NFlow
 from sqlalchemy import insert
 
 from networkman.capture import init_streamer
-from networkman.config import OUTPUT_DIR, OUTPUT_FILEPATH
+from networkman.config import OUTPUT_DIR
 from networkman.constants import (
     FLOW_DATETIME_COLS,
     PROTOCOL_NAMES,
     FlowApplicationConfidence,
     FlowTunnelID,
 )
-from networkman.db import FlowRecord, SessionFactory, init_db
+from networkman.db import Flow, SessionFactory, init_db
 
 # Set up database
 init_db()
@@ -77,9 +77,5 @@ for flow in my_streamer:
 df: pl.DataFrame = pl.DataFrame(captured_flows)
 if database_flows:
     with SessionFactory.begin() as session:
-        session.execute(insert(FlowRecord), database_flows)
-print(df)
-
-# Save dataframe
-# df.write_parquet(OUTPUT_FILEPATH)
-logger.info(f"Data saved to {OUTPUT_FILEPATH}!")
+        session.execute(insert(Flow), database_flows)
+logger.info(f"{df.describe()}")
