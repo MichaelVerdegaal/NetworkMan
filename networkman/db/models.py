@@ -1,22 +1,60 @@
-from typing import ClassVar
+from datetime import UTC, datetime
+from typing import final, override
 
-from pydantic import AwareDatetime
-from sqlmodel import Field, SQLModel
+from sqlalchemy.engine import Dialect
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.types import DateTime, TypeDecorator
 
 
-class Flow(SQLModel, table=True):
-    __tablename__: ClassVar[str] = "flows"  # pyright: ignore[reportIncompatibleVariableOverride]
+@final
+class UTCDateTime(TypeDecorator[datetime]):
+    """Store aware datetimes as naive UTC and return them as aware UTC."""
 
-    src_ip: str = Field(primary_key=True, description="Source IP address")
-    src_port: int = Field(primary_key=True, description="Source port number")
-    src_mac: str = Field(description="Source MAC address")
-    dst_ip: str = Field(primary_key=True, description="Destination IP address")
-    dst_port: int = Field(primary_key=True, description="Destination port number")
-    dst_mac: str = Field(description="Destination MAC address")
-    protocol: str = Field(description="Protocol used")
-    bidirectional_first_seen: AwareDatetime = Field(
-        primary_key=True, description="Datetime of first packet in flow"
+    impl = DateTime
+    cache_ok = True
+
+    @override
+    def process_bind_param(
+        self,
+        value: datetime | None,
+        dialect: Dialect,
+    ) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("UTCDateTime requires a timezone-aware datetime.")
+        return value.astimezone(UTC).replace(tzinfo=None)
+
+    @override
+    def process_result_value(
+        self,
+        value: datetime | None,
+        dialect: Dialect,
+    ) -> datetime | None:
+        if value is None:
+            return None
+        return value.replace(tzinfo=UTC)
+
+
+class Base(DeclarativeBase):
+    """Declarative base for database models."""
+
+
+class FlowRecord(Base):
+    """Database record for a captured network flow."""
+
+    __tablename__: str = "flows"
+
+    src_ip: Mapped[str] = mapped_column(primary_key=True)
+    src_port: Mapped[int] = mapped_column(primary_key=True)
+    src_mac: Mapped[str] = mapped_column()
+    dst_ip: Mapped[str] = mapped_column(primary_key=True)
+    dst_port: Mapped[int] = mapped_column(primary_key=True)
+    dst_mac: Mapped[str] = mapped_column()
+    protocol: Mapped[str] = mapped_column()
+    bidirectional_first_seen: Mapped[datetime] = mapped_column(
+        UTCDateTime(), primary_key=True
     )
-    bidirectional_last_seen: AwareDatetime = Field(
-        primary_key=True, description="Datetime of last packet in flow"
+    bidirectional_last_seen: Mapped[datetime] = mapped_column(
+        UTCDateTime(), primary_key=True
     )

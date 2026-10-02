@@ -1,17 +1,20 @@
-from loguru import logger
-from sqlalchemy import event
+from collections.abc import Generator
+
+from sqlalchemy import URL, create_engine, event
+from sqlalchemy.engine import Engine
 from sqlalchemy.engine.interfaces import DBAPIConnection
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import ConnectionPoolEntry
-from sqlmodel import Session, create_engine
 
 from networkman.config import DB_PATH
 
-from .models import Flow
+from .models import Base
 
-engine = create_engine(
-    f"sqlite:///{DB_PATH}",
+engine: Engine = create_engine(
+    URL.create("sqlite", database=DB_PATH.as_posix()),
     connect_args={"check_same_thread": False},
 )
+SessionFactory: sessionmaker[Session] = sessionmaker(bind=engine)
 
 
 @event.listens_for(engine, "connect")
@@ -19,8 +22,10 @@ def _set_sqlite_pragmas(
     dbapi_connection: DBAPIConnection,
     _connection_record: ConnectionPoolEntry,
 ) -> None:
+    """Set SQLite PRAGMAs for each newly opened connection."""
     cursor = dbapi_connection.cursor()
     try:
+        cursor.execute("PRAGMA journal_mode = WAL")
         cursor.execute("PRAGMA busy_timeout = 5000")
         cursor.execute("PRAGMA synchronous = NORMAL")
         cursor.execute("PRAGMA foreign_keys = ON")
@@ -28,18 +33,12 @@ def _set_sqlite_pragmas(
         cursor.close()
 
 
-def get_session() -> Session:
-    """Create a SQLModel session."""
-    return Session(engine)
-
-
-SessionFactory = get_session
-
-
 def init_db() -> None:
-    """Create database tables and enable SQLite write-ahead logging."""
-    logger.info(f"Initializing database at {DB_PATH}")
-    with engine.connect() as connection:
-        _ = connection.exec_driver_sql("PRAGMA journal_mode = WAL")
-        connection.commit()
-    Flow.metadata.create_all(engine)
+    """Create database tables from the ORM metadata when absent."""
+    Base.metadata.create_all(engine)
+
+
+def get_session() -> Generator[Session]:
+    """Yield a session for one FastAPI request."""
+    with SessionFactory() as session:
+        yield session

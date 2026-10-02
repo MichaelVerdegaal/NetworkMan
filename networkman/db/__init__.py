@@ -1,11 +1,10 @@
 from .db import SessionFactory, engine, get_session, init_db
-from .queries import insert_flow, select_flows
+from .models import FlowRecord
 
 __all__ = [
+    "FlowRecord",
     "SessionFactory",
     "engine",
     "get_session",
     "init_db",
-    "insert_flow",
-    "select_flows",
 ]
