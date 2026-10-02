@@ -1,9 +1,9 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from datetime import date
 from typing import Annotated
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
+from pydantic import AwareDatetime
 from sqlalchemy.orm import Session
 
 from networkman.db import get_session, init_db
@@ -32,20 +32,29 @@ app = FastAPI(lifespan=lifespan)
 @app.get("/flows")
 def get_flows(
     session: Annotated[Session, Depends(get_session)],
-    first_seen_date: date | None = None,
-    last_seen_date: date | None = None,
+    start: AwareDatetime | None = None,
+    end: AwareDatetime | None = None,
 ) -> dict[str, list[FlowSchema]]:
-    """Return up to 100 recent flows matching optional local-day filters.
+    """Return recent flows matching an optional UTC timestamp range.
 
     Args:
         session: Request-scoped database session.
-        first_seen_date: Local calendar day for the first-seen timestamp.
-        last_seen_date: Local calendar day for the last-seen timestamp.
+        start: Inclusive lower bound for the first-seen timestamp.
+        end: Exclusive upper bound for the first-seen timestamp.
 
     Returns:
         A response dictionary containing validated flow records.
+
+    Raises:
+        HTTPException: If both bounds are set and start is not before end.
     """
-    query = query_get_flows(first_seen_date, last_seen_date)
+    if start is not None and end is not None and start >= end:
+        raise HTTPException(
+            status_code=422,
+            detail="start must be earlier than end",
+        )
+
+    query = query_get_flows(start, end)
 
     flow_records = session.scalars(query)
     return {"flows": [FlowSchema.model_validate(record) for record in flow_records]}

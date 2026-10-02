@@ -12,7 +12,6 @@ dependencies = [
     "polars>=1.44.2",
     "fastapi[standard]>=0.141.1",
     "sqlalchemy>=2.0.0,<3",
-    "tzdata>=2025.2",
 ]
 
 [tool.ruff]
