@@ -15,5 +15,5 @@ class FlowSchema(BaseModel):
     dst_port: int
     dst_mac: str
     protocol: str
-    bidirectional_first_seen: datetime
-    bidirectional_last_seen: datetime
+    first_seen: datetime
+    last_seen: datetime

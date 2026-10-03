@@ -58,10 +58,8 @@ try {
 						<td>{flow.dst_port}</td>
 						<td>{flow.dst_mac}</td>
 						<td>{flow.protocol}</td>
-						<td>
-							{timestampFormatter.format(new Date(flow.bidirectional_first_seen))}
-						</td>
-						<td>{timestampFormatter.format(new Date(flow.bidirectional_last_seen))}</td>
+						<td>{timestampFormatter.format(new Date(flow.first_seen))}</td>
+						<td>{timestampFormatter.format(new Date(flow.last_seen))}</td>
 					</tr>
 				))
 			}

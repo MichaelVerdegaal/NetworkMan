@@ -73,9 +73,5 @@ class Flow(Base):
     dst_port: Mapped[int] = mapped_column(primary_key=True)
     dst_mac: Mapped[str]
     protocol: Mapped[str]
-    bidirectional_first_seen: Mapped[datetime] = mapped_column(
-        UTCDateTime(), primary_key=True
-    )
-    bidirectional_last_seen: Mapped[datetime] = mapped_column(
-        UTCDateTime(), primary_key=True
-    )
+    first_seen: Mapped[datetime] = mapped_column(UTCDateTime(), primary_key=True)
+    last_seen: Mapped[datetime] = mapped_column(UTCDateTime(), primary_key=True)

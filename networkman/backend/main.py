@@ -7,6 +7,7 @@ from pydantic import AwareDatetime
 from sqlalchemy.orm import Session
 
 from networkman.db import get_session, init_db
+from networkman.db.models import Flow
 from networkman.db.queries import query_get_flows
 
 from .schemas import FlowSchema
@@ -54,7 +55,5 @@ def get_flows(
             detail="start must be earlier than end",
         )
 
-    query = query_get_flows(start, end)
-
-    flow_records = session.scalars(query)
+    flow_records: list[Flow] = query_get_flows(session, start, end)
     return {"flows": [FlowSchema.model_validate(record) for record in flow_records]}

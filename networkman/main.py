@@ -69,8 +69,8 @@ for flow in my_streamer:
             "dst_port": flow_dict["dst_port"],
             "dst_mac": flow_dict["dst_mac"],
             "protocol": flow_dict["protocol"],
-            "bidirectional_first_seen": flow_dict["bidirectional_first_seen"],
-            "bidirectional_last_seen": flow_dict["bidirectional_last_seen"],
+            "first_seen": flow_dict["bidirectional_first_seen"],
+            "last_seen": flow_dict["bidirectional_last_seen"],
         }
     )
 

@@ -27,7 +27,7 @@ def init_streamer(
     Returns:
         NFStreamer: Initialized NFStreamer instance.
     """
-    live_capture: bool = False if capture_source.endswith(".pcap") else True
+    live_capture: bool = not capture_source.endswith(".pcap")
     my_streamer: NFStreamer = NFStreamer(
         source=capture_source,
         n_dissections=n_dissections,

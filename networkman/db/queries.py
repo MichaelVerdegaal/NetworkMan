@@ -1,30 +1,37 @@
 from datetime import datetime
 
-from sqlalchemy import Select, select
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from .models import Flow
 
 
 def query_get_flows(
+    session: Session,
     start: datetime | None = None,
     end: datetime | None = None,
-) -> Select[tuple[Flow]]:
-    """Build the ordered, limited query for flows in an optional UTC range.
+    limit: int = 100,
+) -> list[Flow]:
+    """Query Flows table
+
+    Ordered by Flows first-seen timestamp in descending order. Limited to 100 records
+    by default.
 
     Args:
         start: Inclusive lower bound for the first-seen timestamp.
         end: Exclusive upper bound for the first-seen timestamp.
+        limit: Maximum number of records to return.
 
     Returns:
-        A select statement ordered by descending first-seen time and limited to
-        100 records. Each supplied bound adds one condition on
-        ``bidirectional_first_seen``.
+        A list of Flow records
     """
-    query = select(Flow).order_by(Flow.bidirectional_first_seen.desc()).limit(100)
+    query = select(Flow).order_by(Flow.first_seen.desc()).limit(limit)
 
+    # Filter date-range
     if start is not None:
-        query = query.where(Flow.bidirectional_first_seen >= start)
+        query = query.where(Flow.first_seen >= start)
     if end is not None:
-        query = query.where(Flow.bidirectional_first_seen < end)
+        query = query.where(Flow.first_seen < end)
 
-    return query
+    flow_records = session.scalars(query).all()
+    return flow_records
