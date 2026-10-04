@@ -1,12 +1,10 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import Table from "../components/Table.astro";
-import Datepicker from "../components/Datepicker.astro";
 
-const pageTitle = "Flows";
+const pageTitle = "Home";
 ---
 
 <BaseLayout pageTitle={pageTitle}>
-	<Datepicker />
-	<Table server:defer />
+	<a href="/flows">Flows</a>
+	<a href="/about">About</a>
 </BaseLayout>

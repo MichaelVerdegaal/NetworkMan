@@ -6,14 +6,14 @@ const { pathname } = Astro.url;
 const currentPath = pathname.replace(/\/+$/, "") || "/";
 
 const navItems = [
-	{ endpoint: "/", text: "Home" },
+	{ endpoint: "/flows", text: "Flows" },
 	{ endpoint: "/about", text: "About" },
 ];
 ---
 
 <nav class="navigation">
 	<a href="/" class="navigation__brand">
-		<img src="/logo.png" id="nav-logo" alt="NetworkMan home" />
+		<img src="/logo.png" id="nav-logo" alt="NetworkMan flows" />
 	</a>
 
 	<div class="navigation__menu">
