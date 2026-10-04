@@ -12,7 +12,7 @@ table {
 	border-radius: 10px;
 	/* Keep wide tables scrollable without changing page layout. */
 	overflow-x: auto;
-	border: 1px solid var(--color-border);
+	border: var(--border-style);
 }
 
 thead {
@@ -25,8 +25,8 @@ th,
 td {
 	color: var(--color-text-primary);
 	/* The wrapper draws the outer frame; cells draw the inner grid. */
-	border-inline-end: 1px solid var(--color-border);
-	border-block-end: 1px solid var(--color-border);
+	border-inline-end: var(--border-style);
+	border-block-end: var(--border-style);
 	padding: 0.25rem 0.75rem;
 	vertical-align: bottom;
 }
