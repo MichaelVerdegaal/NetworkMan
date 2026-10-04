@@ -40,6 +40,12 @@ main {
   box-sizing: border-box;
 }
 
+/* Use the accent for selected text, with dark text for contrast. */
+::selection {
+  color: var(--color-bg);
+  background-color: var(--color-accent);
+}
+
 h1,
 h2,
 h3,
