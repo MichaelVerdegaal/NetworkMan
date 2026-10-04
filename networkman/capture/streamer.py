@@ -17,7 +17,7 @@ def init_streamer(
 
     Args:
         capture_source (str): Network interface or pcap file
-        max_nflows (int, optional): Maximum number of flows to capture
+        max_nflows (int, optional): Maximum number of flows to capture, set to 0 for unlimited.
         n_meters (int, optional): Number of meters
         n_dissections (int, optional): Number of dissections
         active_timeout (int, optional): Active timeout in seconds
