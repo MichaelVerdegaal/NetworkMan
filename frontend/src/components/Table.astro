@@ -1,6 +1,4 @@
 ---
-import "../styles/table.css";
-
 const timestampFormatter = new Intl.DateTimeFormat("sv-SE", {
 	year: "numeric",
 	month: "2-digit",
@@ -66,3 +64,50 @@ try {
 		</tbody>
 	</table>
 </div>
+
+<style>
+	table {
+		background-color: var(--color-bg);
+		text-align: left;
+		/* Separate borders let the rounded wrapper clip the table cleanly. */
+		border-collapse: separate;
+		border-spacing: 0;
+		width: 100%;
+	}
+
+	.table-container {
+		width: 100%;
+		border-radius: 10px;
+		/* Keep wide tables scrollable without changing page layout. */
+		overflow-x: auto;
+		border: var(--border-style);
+	}
+
+	thead {
+		color: var(--color-text-primary);
+		background: var(--color-bg-secondary);
+		vertical-align: baseline;
+	}
+
+	th,
+	td {
+		color: var(--color-text-primary);
+		/* The wrapper draws the outer frame; cells draw the inner grid. */
+		border-inline-end: var(--border-style);
+		border-block-end: var(--border-style);
+		padding: 0.25rem 0.75rem;
+		vertical-align: bottom;
+	}
+
+	tr > :last-child {
+		border-inline-end: 0;
+	}
+
+	tbody tr:last-child > * {
+		border-block-end: 0;
+	}
+
+	tr:hover {
+		background-color: var(--color-bg-secondary);
+	}
+</style>
