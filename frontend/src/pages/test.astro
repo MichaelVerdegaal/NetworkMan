@@ -1,9 +1,12 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import Button from "../components/Button.astro";
+import Datepicker from "../components/Datepicker.astro";
 
 const pageTitle = "Home";
 ---
 
 <BaseLayout pageTitle={pageTitle}>
-	<button type="button" class="button">Real Button</button>
+	<Button>Real Button</Button>
+	<Datepicker />
 </BaseLayout>

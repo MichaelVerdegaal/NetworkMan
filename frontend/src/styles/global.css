@@ -3,6 +3,8 @@
   --color-primary: #71c174;
   /* Interactable elements, e.g. hover actions, buttons, scrollbars */
   --color-accent: #5cf07c;
+  --color-accent-second: #102d17;
+  /* Text colors. */
   --color-text-primary: #FFFFFF;
   --color-text-dimmed: #e2e4e9d1;
   /* Main background color */
@@ -35,7 +37,7 @@ main {
   padding-block: 1rem;
 }
 
-/* Prevent horizontal scrollbar */
+/* Prevent things like borders/padding from expanding expected element size (also prevents horizontal scrollbar) */
 * {
   box-sizing: border-box;
 }
