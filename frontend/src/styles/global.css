@@ -1,28 +1,41 @@
+/* Layer 1: Primitive palette */
 :root {
-  /* Mainly for text links */
-  --color-primary: hsl(150, 58.04%, 43.92%);
-  /* Interactable elements, e.g. hover actions, buttons, scrollbars */
-  --color-accent: hsl(132.97, 83.15%, 65.1%);
-  --color-accent-second: hsl(134.48, 47.54%, 11.96%);
-  /* Text colors. */
-  --color-text-primary: hsl(0, 0%, 100%);
-  --color-text-dimmed: hsl(from var(--color-text-primary) h s l / 0.9);
-  /* Main background color */
-  --color-bg: hsl(0, 3.45%, 5.69%);
-  /* Secondary bg color to contrast against darker main bg color */
-  --color-bg-secondary: hsl(240, 5.66%, 10.39%);
-  /* Borders */
-  --color-border: hsl(218.18, 8.4%, 25.69%);
+  --lime-100: oklch(0.86735 0.220304 125.8335);
+
+  --green-50: oklch(0.98 0.0362 109.15);
+  --green-500: oklch(0.7403 0.1345 144.87);
+  --green-900: oklch(0.218589 0.005042 173.9);
+  --brand-green: oklch(0.670355 0.161982 144.032);
+
+  --neutral-50: oklch(97.547% 0.00722 132.997);
+  --neutral-800: oklch(0.2147 0.0058 285.9);
+  --neutral-900: oklch(0.165 0.0017 17.33);
+
   --border-size: 1px;
   --border-radius: 10px;
-  /* Color for header/footers specifically */
-  --color-header: hsl(180, 4.76%, 4.12%);
-  /* Help centering content  */
   --content-width: min(100% - 2rem, 90rem);
 }
 
+/* Layer 2: Dark-theme semantic tokens */
+:root {
+  --color-bg-default: var(--neutral-900);
+  --color-surface-header: oklch(from var(--color-bg-default) calc(l - 0.015) c h);
+  --color-surface-raised: var(--neutral-800);
+  --color-surface-hover: var(--green-900);
+  --color-border: oklch(from var(--color-bg-default) calc(l + 0.355) c h);
+  --color-text-primary: var(--neutral-50);
+  --color-text-secondary: oklch(from var(--color-text-primary) l c h / 0.9);
+  --color-focus: var(--color-brand-accent);
+  --color-brand-primary: var(--brand-green);
+  --color-brand-primary-light: oklch(from var(--color-brand-primary) calc(l + 0.049405) calc(c * 0.855627) calc(h + 0.937));
+  --color-brand-primary-dark: oklch(from var(--color-brand-primary) calc(l - 0.094615) calc(c * 0.884245) calc(h + 0.194));
+  --color-brand-accent: var(--lime-100);
+  --color-brand-accent-transparent: oklch(from var(--color-brand-accent) l c h / 0.102);
+}
+
+
 html {
-  background-color: var(--color-bg);
+  background-color: var(--color-bg-default);
 	font-family: 'Open Sans', sans-serif;
   color-scheme: dark;
 }
@@ -43,10 +56,15 @@ main {
   box-sizing: border-box;
 }
 
-/* Use the accent for selected text, with dark text for contrast. */
+/* Keep keyboard focus visible on all controls and links. */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 ::selection {
-  color: var(--color-bg);
-  background-color: var(--color-accent);
+  color: var(--color-bg-default);
+  background-color: var(--color-brand-accent);
 }
 
 h1,
@@ -59,7 +77,7 @@ h6 {
 }
 
 p {
-  color: var(--color-text-dimmed);
+  color: var(--color-text-secondary);
 }
 
 
@@ -69,10 +87,15 @@ a {
   text-decoration: none;
   font-weight: bold;
   text-transform: uppercase;
-  color: var(--color-primary);
+  color: var(--color-brand-primary);
 }
 
-a:hover,
-a:focus {
-  color: var(--color-accent);
+a:hover {
+  color: var(--color-brand-primary-light);
+}
+
+a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  text-decoration-color: var(--color-brand-accent);
 }

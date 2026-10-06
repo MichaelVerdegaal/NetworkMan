@@ -8,9 +8,9 @@ const { buttonText } = Astro.props;
 	.button {
 		font: inherit;
 		cursor: pointer;
-		background-color: var(--color-bg-secondary);
-		color: var(--color-primary);
-		border: var(--border-size) solid var(--color-bg-secondary);
+		background-color: var(--color-surface-raised);
+		color: var(--color-brand-primary);
+		border: var(--border-size) solid var(--color-border);
 		border-radius: 10px;
 		padding: 0.5rem;
 		/* Ref: https://moderncss.dev/css-button-styling-guide/ */
@@ -20,14 +20,15 @@ const { buttonText } = Astro.props;
 		margin: 0 0.5rem 0 0;
 
 		&:hover {
-			color: var(--color-accent);
-			border-color: var(--color-accent);
-			background-color: var(--color-accent-second);
+			color: var(--color-bg-default);
+			border-color: var(--color-brand-primary);
+			background-color: var(--color-brand-primary);
 		}
 
-		&:focus-visible {
-			outline: 2px solid var(--color-text-primary);
-			outline-offset: 2px;
+		&:active {
+			color: var(--color-bg-default);
+			border-color: var(--color-brand-primary-dark);
+			background-color: var(--color-brand-primary-dark);
 		}
 	}
 </style>

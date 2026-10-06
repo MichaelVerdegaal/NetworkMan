@@ -63,16 +63,17 @@ const navItems = [
 
 	.navigation__menu a {
 		padding: 1rem 0;
-		color: var(--color-text-dimmed);
+		color: var(--navigation-link-color);
 	}
 
 	.navigation__menu a[aria-current="page"] {
-		color: var(--color-primary);
+		border-bottom: var(--border-size) solid var(--navigation-link-hover-color);
 	}
 
 	.navigation__menu a:hover,
 	.navigation__menu a:focus-visible {
-		color: var(--color-accent);
+		color: var(--color-brand-accent);
+		background-color: var(color-brand-accent-transparent);
 	}
 
 	#nav-logo {
