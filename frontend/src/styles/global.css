@@ -1,12 +1,12 @@
 :root {
   /* Mainly for text links */
-  --color-primary: hsl(60, 81.82%, 43.14%) ;
+  --color-primary: hsl(150, 58.04%, 43.92%);
   /* Interactable elements, e.g. hover actions, buttons, scrollbars */
   --color-accent: hsl(132.97, 83.15%, 65.1%);
   --color-accent-second: hsl(134.48, 47.54%, 11.96%);
   /* Text colors. */
   --color-text-primary: hsl(0, 0%, 100%);
-  --color-text-dimmed: hsl(222.86, 13.73%, 90%);
+  --color-text-dimmed: hsl(from var(--color-text-primary) h s l / 0.9);
   /* Main background color */
   --color-bg: hsl(0, 3.45%, 5.69%);
   /* Secondary bg color to contrast against darker main bg color */
@@ -58,7 +58,7 @@ h6 {
 }
 
 p {
-  color: var(--color-text-primary);
+  color: var(--color-text-dimmed);
 }
 
 
