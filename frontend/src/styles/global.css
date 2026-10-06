@@ -1,21 +1,21 @@
 :root {
   /* Mainly for text links */
-  --color-primary: #71c174;
+  --color-primary: hsl(60, 81.82%, 43.14%) ;
   /* Interactable elements, e.g. hover actions, buttons, scrollbars */
-  --color-accent: #5cf07c;
-  --color-accent-second: #102d17;
+  --color-accent: hsl(132.97, 83.15%, 65.1%);
+  --color-accent-second: hsl(134.48, 47.54%, 11.96%);
   /* Text colors. */
-  --color-text-primary: #FFFFFF;
-  --color-text-dimmed: #e2e4e9d1;
+  --color-text-primary: hsl(0, 0%, 100%);
+  --color-text-dimmed: hsl(222.86, 13.73%, 90%);
   /* Main background color */
-  --color-bg: #0f0e0e;
+  --color-bg: hsl(0, 3.45%, 5.69%);
   /* Secondary bg color to contrast against darker main bg color */
-  --color-bg-secondary: #19191c;
+  --color-bg-secondary: hsl(240, 5.66%, 10.39%);
   /* Borders */
-  --color-border: #3c4047;
+  --color-border: hsl(218.18, 8.4%, 25.69%);
   --border-style: 1px solid var(--color-border);
   /* Color for header/footers specifically */
-  --color-header: #0a0b0b;
+  --color-header: hsl(180, 4.76%, 4.12%);
   /* Help centering content  */
   --content-width: min(100% - 2rem, 90rem);
 }
