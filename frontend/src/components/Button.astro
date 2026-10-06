@@ -1,8 +1,8 @@
 ---
-
+const { buttonText } = Astro.props;
 ---
 
-<button type="button" class="button">Real Button</button>
+<button type="button" class="button">{buttonText}</button>
 
 <style>
 	.button {
@@ -10,9 +10,8 @@
 		cursor: pointer;
 		background-color: var(--color-bg-secondary);
 		color: var(--color-primary);
-		border: 0;
-		border-bottom: 2px solid transparent;
-		border-radius: 0;
+		border: var(--border-size) solid var(--color-bg-secondary);
+		border-radius: 10px;
 		padding: 0.5rem;
 		/* Ref: https://moderncss.dev/css-button-styling-guide/ */
 		display: inline-flex;
@@ -22,7 +21,7 @@
 
 		&:hover {
 			color: var(--color-accent);
-			border-bottom-color: var(--color-accent);
+			border-color: var(--color-accent);
 			background-color: var(--color-accent-second);
 		}
 

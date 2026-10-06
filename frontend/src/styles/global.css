@@ -13,7 +13,8 @@
   --color-bg-secondary: hsl(240, 5.66%, 10.39%);
   /* Borders */
   --color-border: hsl(218.18, 8.4%, 25.69%);
-  --border-style: 1px solid var(--color-border);
+  --border-size: 1px;
+  --border-radius: 10px;
   /* Color for header/footers specifically */
   --color-header: hsl(180, 4.76%, 4.12%);
   /* Help centering content  */

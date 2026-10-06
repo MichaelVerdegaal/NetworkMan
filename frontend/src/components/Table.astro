@@ -80,7 +80,7 @@ try {
 		border-radius: 10px;
 		/* Keep wide tables scrollable without changing page layout. */
 		overflow-x: auto;
-		border: var(--border-style);
+		border: var(--border-size) solid var(--color-border);
 	}
 
 	thead {
@@ -93,8 +93,8 @@ try {
 	td {
 		color: var(--color-text-primary);
 		/* The wrapper draws the outer frame; cells draw the inner grid. */
-		border-inline-end: var(--border-style);
-		border-block-end: var(--border-style);
+		border-inline-end: var(--border-size) solid var(--color-border);
+		border-block-end: var(--border-size) solid var(--color-border);
 		padding: 0.25rem 0.75rem;
 		vertical-align: bottom;
 	}
