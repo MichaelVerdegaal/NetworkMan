@@ -1,11 +1,13 @@
-/* Layer 1: Primitive palette */
+/* Layer 1: Primitives */
 :root {
+  --lime-50: oklch(0.9271 0.2181 125.62);
   --lime-100: oklch(0.86735 0.220304 125.8335);
 
   --green-50: oklch(0.98 0.0362 109.15);
-  --green-500: oklch(0.7403 0.1345 144.87);
+  --green-500: oklch(0.5576 0.1459 148.53);
+  --green-200: oklch(0.7977 0.2003 135.83);
+  --green-800: oklch(0.2586 0.035 174.9);
   --green-900: oklch(0.218589 0.005042 173.9);
-  --brand-green: oklch(0.670355 0.161982 144.032);
 
   --neutral-50: oklch(97.547% 0.00722 132.997);
   --neutral-800: oklch(0.2147 0.0058 285.9);
@@ -16,21 +18,24 @@
   --content-width: min(100% - 2rem, 90rem);
 }
 
-/* Layer 2: Dark-theme semantic tokens */
+/* Layer 2: Semantic tokens */
 :root {
+  /* Background */
   --color-bg-default: var(--neutral-900);
   --color-surface-header: oklch(from var(--color-bg-default) calc(l - 0.015) c h);
   --color-surface-raised: var(--neutral-800);
-  --color-surface-hover: var(--green-900);
-  --color-border: oklch(from var(--color-bg-default) calc(l + 0.355) c h);
+  --color-surface-hover: var(--green-800);
+  /* Primary for headers and hover effects on text */
   --color-text-primary: var(--neutral-50);
+  /* For normal body text */
   --color-text-secondary: oklch(from var(--color-text-primary) l c h / 0.9);
-  --color-focus: var(--color-brand-accent);
-  --color-brand-primary: var(--brand-green);
-  --color-brand-primary-light: oklch(from var(--color-brand-primary) calc(l + 0.049405) calc(c * 0.855627) calc(h + 0.937));
-  --color-brand-primary-dark: oklch(from var(--color-brand-primary) calc(l - 0.094615) calc(c * 0.884245) calc(h + 0.194));
-  --color-brand-accent: var(--lime-100);
-  --color-brand-accent-transparent: oklch(from var(--color-brand-accent) l c h / 0.102);
+  /* For links */
+  --color-brand-primary: var(--lime-100);
+  /* For elements with interactivity (buttons, hover effects, other clickable things) */
+  --color-brand-accent: var(--lime-50);
+  --color-brand-accent-selected: var(--lime-100);
+    /* Borders */
+  --color-border: oklch(from var(--color-bg-default) calc(l + 0.355) c h);
 }
 
 
@@ -58,7 +63,7 @@ main {
 
 /* Keep keyboard focus visible on all controls and links. */
 :focus-visible {
-  outline: 2px solid var(--color-focus);
+  outline: 2px solid var(--color-brand-accent);
   outline-offset: 2px;
 }
 
@@ -91,11 +96,5 @@ a {
 }
 
 a:hover {
-  color: var(--color-brand-primary-light);
-}
-
-a[aria-current="page"] {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
-  text-decoration-color: var(--color-brand-accent);
+  color: var(--color-brand-accent);
 }

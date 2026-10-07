@@ -63,11 +63,13 @@ const navItems = [
 
 	.navigation__menu a {
 		padding: 1rem 0;
-		color: var(--navigation-link-color);
+		color: var(--color-text-primary);
 	}
 
 	.navigation__menu a[aria-current="page"] {
-		border-bottom: var(--border-size) solid var(--navigation-link-hover-color);
+		text-decoration: underline;
+		text-underline-offset: 0.25em;
+		text-decoration-color: var(--color-brand-accent);
 	}
 
 	.navigation__menu a:hover,
