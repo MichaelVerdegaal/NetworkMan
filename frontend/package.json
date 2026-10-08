@@ -6,10 +6,10 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
-    "preview": "astro preview",
-    "astro": "astro"
+    "dev": "cross-env NODE_PRESERVE_SYMLINKS=1 astro dev",
+    "build": "cross-env NODE_PRESERVE_SYMLINKS=1 astro build",
+    "preview": "cross-env NODE_PRESERVE_SYMLINKS=1 astro preview",
+    "astro": "cross-env NODE_PRESERVE_SYMLINKS=1 astro"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.6",
@@ -18,5 +18,8 @@
   },
   "allowScripts": {
     "esbuild": true
+  },
+  "devDependencies": {
+    "cross-env": "^10.1.0"
   }
 }
