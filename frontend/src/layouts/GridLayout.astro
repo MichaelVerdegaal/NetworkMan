@@ -1,0 +1,18 @@
+---
+const { gridMin = "1rem", gridGap = "3vw" } = Astro.props;
+---
+
+<div class="grid-layout">
+	<slot />
+</div>
+
+<style>
+	.grid-layout {
+		display: grid;
+		grid-template-columns: repeat(
+			auto-fit,
+			minmax(min(100%, {gridMin}), 1fr)
+		);
+		gap: {gridGap};
+	}
+</style>

@@ -1,10 +1,12 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Table from "../components/Table.astro";
+import DateRangeInput from "../components/DateRangeInput.astro";
 
 const pageTitle = "Flows";
 ---
 
 <BaseLayout pageTitle={pageTitle}>
+	<DateRangeInput />
 	<Table server:defer />
 </BaseLayout>
