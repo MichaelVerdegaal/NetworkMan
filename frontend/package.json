@@ -12,8 +12,8 @@
     "astro": "cross-env NODE_PRESERVE_SYMLINKS=1 astro"
   },
   "dependencies": {
-    "@astrojs/node": "^11.1.6",
-    "astro": "^7.3.2",
+    "@astrojs/node": "11.1.7",
+    "astro": "7.3.8",
     "cally": "^0.9.2"
   },
   "allowScripts": {
