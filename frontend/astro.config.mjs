@@ -8,7 +8,7 @@ export default defineConfig({
   }),
    fonts: [{
     provider: fontProviders.fontsource(),
-    name: "Iosevka Charon Mono",
-    cssVariable: "--font-iosevka-charon-mono",
+    name: "IBM Plex Mono",
+    cssVariable: "--font-main",
   }],
 });

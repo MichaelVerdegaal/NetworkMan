@@ -66,16 +66,28 @@ const navItems = [
 		color: var(--color-text-primary);
 	}
 
+	.navigation__menu a::before {
+		content: "[";
+		visibility: hidden;
+	}
+	.navigation__menu a::after {
+		content: "]";
+		visibility: hidden;
+	}
+
+	.navigation__menu a[aria-current="page"]::before,
+	.navigation__menu a[aria-current="page"]::after {
+		visibility: visible;
+	}
+
 	.navigation__menu a[aria-current="page"] {
-		text-decoration: underline;
-		text-underline-offset: 0.25em;
 		text-decoration-color: var(--color-brand-accent);
 	}
 
 	.navigation__menu a:hover,
 	.navigation__menu a:focus-visible {
 		color: var(--color-brand-accent);
-		background-color: var(color-brand-accent-transparent);
+		background-color: var(--color-brand-accent-transparent);
 	}
 
 	#nav-logo {
