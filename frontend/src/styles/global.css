@@ -41,7 +41,6 @@
 
 html {
   background-color: var(--color-bg-default);
-	font-family: 'Open Sans', sans-serif;
   color-scheme: dark;
 }
 
@@ -91,7 +90,6 @@ a {
   text-align: center;
   text-decoration: none;
   font-weight: bold;
-  text-transform: uppercase;
   color: var(--color-brand-primary);
 }
 
