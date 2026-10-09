@@ -8,7 +8,7 @@ export default defineConfig({
   }),
    fonts: [{
     provider: fontProviders.fontsource(),
-    name: "IBM Plex Mono",
+    name: "Kode Mono",
     cssVariable: "--font-main",
   }],
 });
