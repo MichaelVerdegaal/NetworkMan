@@ -1,0 +1,27 @@
+---
+const {
+	flexGap = "8px",
+	marginVertical = "1rem",
+	justify = "flex-start",
+} = Astro.props;
+---
+
+<div class="flex-wrapper">
+	<div class="flex-layout">
+		<slot />
+	</div>
+</div>
+
+<style define:vars={{ flexGap, marginVertical, justify }}>
+	.flex-wrapper {
+		margin-top: var(--marginVertical);
+		margin-bottom: var(--marginVertical);
+	}
+
+	.flex-layout {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--flexGap);
+		justify-content: var(--justify);
+	}
+</style>

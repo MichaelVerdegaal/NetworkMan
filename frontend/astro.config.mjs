@@ -6,5 +6,4 @@ export default defineConfig({
   adapter: node({
     mode: 'standalone',
   }),
-  vite: { resolve: { preserveSymlinks: true } },
 });

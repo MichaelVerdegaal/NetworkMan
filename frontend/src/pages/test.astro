@@ -1,6 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import GridLayout from "../layouts/GridLayout.astro";
+import FlexLayout from "../layouts/FlexLayout.astro";
 import Button from "../components/Button.astro";
 import DateRangeInput from "../components/DateRangeInput.astro";
 const pageTitle = "H1 Header";
@@ -21,10 +21,15 @@ const pageTitle = "H1 Header";
 		deserunt mollit anim id est laborum."
 	</p>
 	<hr />
+	<Button buttonText="Button 1" />
+	<hr />
 
-	<GridLayout gridMin="10ch" gridGap="2rem">
-		<Button buttonText="Button 1" />
+	<DateRangeInput />
+
+	<hr />
+
+	<FlexLayout flexGap="8px">
 		<DateRangeInput />
-		<Button buttonText="Button 2" />
-	</GridLayout>
+		<Button buttonText="Select" />
+	</FlexLayout>
 </BaseLayout>

@@ -1,12 +1,17 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Table from "../components/Table.astro";
+import FlexLayout from "../layouts/FlexLayout.astro";
+import Button from "../components/Button.astro";
 import DateRangeInput from "../components/DateRangeInput.astro";
 
 const pageTitle = "Flows";
 ---
 
 <BaseLayout pageTitle={pageTitle}>
-	<DateRangeInput />
+	<FlexLayout wrapperPadding="1rem" justify="flex-end">
+		<DateRangeInput />
+		<Button buttonText="Select" />
+	</FlexLayout>
 	<Table server:defer />
 </BaseLayout>
