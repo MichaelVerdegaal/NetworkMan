@@ -9,9 +9,15 @@ const pageTitle = "Flows";
 ---
 
 <BaseLayout pageTitle={pageTitle}>
-	<FlexLayout wrapperPadding="1rem" justify="flex-end">
-		<DateRangeInput />
-		<Button buttonText="Select" />
-	</FlexLayout>
-	<Table server:defer />
+	<form method="get">
+		<FlexLayout wrapperPadding="1rem" justify="flex-end">
+			<DateRangeInput id="date-range-input" />
+			<Button buttonText="Select" type="submit" />
+		</FlexLayout>
+	</form>
+	<Table
+		server:defer
+		start={Astro.url.searchParams.get("start") ?? ""}
+		end={Astro.url.searchParams.get("end") ?? ""}
+	/>
 </BaseLayout>

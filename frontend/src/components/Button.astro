@@ -1,8 +1,8 @@
 ---
-const { buttonText } = Astro.props;
+const { buttonText, type = "button", ...rest } = Astro.props;
 ---
 
-<button type="button" class="button">{buttonText}</button>
+<button type={type} class="button" {...rest}>{buttonText}</button>
 
 <style>
 	.button {

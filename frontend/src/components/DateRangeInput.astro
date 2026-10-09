@@ -1,9 +1,10 @@
 ---
 // Popover IDs and anchor names must be unique per instance.
 const uid = `date-range-${crypto.randomUUID().slice(0, 8)}`;
+const { ...rest } = Astro.props;
 ---
 
-<date-range-input class="dateRangeInput" style={`anchor-name: --${uid}`}>
+<date-range-input {...rest} class="dateRangeInput" style={`anchor-name: --${uid}`}>
 	<button type="button" class="toggle" popovertarget={uid}>
 		<span class="rangeValue">Choose date range</span>
 		<svg viewBox="0 0 24 24" aria-hidden="true">
