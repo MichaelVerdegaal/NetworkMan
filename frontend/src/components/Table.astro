@@ -54,15 +54,19 @@ try {
 	<table>
 		<thead>
 			<tr>
-				<th scope="column">Source IP</th>
-				<th scope="column">Source port</th>
-				<th scope="column">Source MAC</th>
-				<th scope="column">Destination IP</th>
-				<th scope="column">Destination port</th>
-				<th scope="column">Destination MAC</th>
-				<th scope="column">Protocol</th>
-				<th scope="column">First seen packet</th>
-				<th scope="column">Last seen packet</th>
+				<th scope="column">Src IP</th>
+				<th scope="column" aria-label="Source port" title="Source port">Src port</th>
+				<th scope="column">Src MAC</th>
+				<th scope="column">Dst IP</th>
+				<th scope="column" aria-label="Destination port" title="Dst port">Dst port</th>
+				<th scope="column">Dst MAC</th>
+				<th scope="column" aria-label="Protocol" title="Protocol">Protocol</th>
+				<th scope="column" aria-label="First seen packet" title="First seen packet"
+					>First seen</th
+				>
+				<th scope="column" aria-label="Last seen packet" title="Last seen packet"
+					>Last seen</th
+				>
 			</tr>
 		</thead>
 		<tbody>
@@ -125,10 +129,11 @@ try {
 
 	th,
 	td {
+		white-space: nowrap;
 		/* The wrapper draws the outer frame; cells draw the inner grid. */
 		border-inline-end: var(--border-size) solid var(--color-border);
 		border-block-end: var(--border-size) solid var(--color-border);
-		padding: 0.25rem 0.75rem;
+		padding: 0.2rem 0.1rem 0.2rem 0.4rem;
 		vertical-align: bottom;
 	}
 
