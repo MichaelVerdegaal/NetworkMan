@@ -95,7 +95,7 @@ const { ...rest } = Astro.props;
 		gap: 0.75rem;
 		padding: 0.5rem;
 		background-color: var(--color-fg);
-		color: var(--color-text-primary);
+		color: var(--color-text-secondary);
 		border: var(--border-size) solid var(--color-border);
 		border-radius: var(--border-radius);
 		font: inherit;
@@ -111,8 +111,14 @@ const { ...rest } = Astro.props;
 	.toggle:hover,
 	.toggle:focus-visible,
 	.dateRangeInput:has(.calendarPopover:popover-open) .toggle {
-		color: var(--color-brand-accent);
-		border-color: var(--color-brand-accent);
+		background-color: var(--color-text-primary);
+		color: var(--color-bg);
+		border-color: var(--color-text-primary);
+	}
+
+	.toggle:active {
+		border-color: var(--color-text-primary);
+		transform: scale(0.99);
 	}
 
 	.toggle svg,
@@ -139,7 +145,7 @@ const { ...rest } = Astro.props;
 	}
 
 	calendar-range::part(heading) {
-		font-weight: 600;
+		font-weight: var(--font-heading-weight);
 	}
 
 	calendar-range::part(button) {
@@ -156,12 +162,12 @@ const { ...rest } = Astro.props;
 
 	calendar-range::part(button):hover {
 		color: var(--color-text-primary);
-		border-color: var(--color-brand-accent);
+		border-color: var(--color-interactive-feedback);
 	}
 
 	calendar-range::part(button):focus-visible,
 	calendar-month::part(button):focus-visible {
-		outline: 2px solid var(--color-brand-accent);
+		outline: 2px solid var(--color-interactive-feedback);
 		outline-offset: 1px;
 	}
 
@@ -197,11 +203,11 @@ const { ...rest } = Astro.props;
 
 	calendar-month::part(selected) {
 		color: var(--color-text-primary);
-		background-color: var(--color-surface-hover);
+		background-color: var(--color-fg-highlight);
 	}
 
 	calendar-month::part(button):hover {
-		background-color: var(--color-surface-hover);
+		background-color: var(--color-fg-highlight);
 	}
 
 	calendar-month::part(outside) {
@@ -216,7 +222,7 @@ const { ...rest } = Astro.props;
 
 	calendar-month::part(range-inner) {
 		color: var(--color-bg);
-		background-color: var(--color-brand-primary);
+		background-color: var(--color-fg-selected);
 		border-radius: 0;
 	}
 

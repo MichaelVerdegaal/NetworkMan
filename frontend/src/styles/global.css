@@ -15,12 +15,12 @@
 
 /* Layer 2: Semantic tokens */
 :root {
-  /* Background */
-  --color-surface-hover: var(--neutral-700);
-  /* For links */
-  --color-brand-primary: var(--neutral-50);
-  /* For elements with interactivity (buttons, hover effects, other clickable things) */
-  --color-brand-accent: var(--neutral-400);
+  /* Hovered and highlighted surfaces */
+  --color-fg-highlight: var(--neutral-700);
+  /* Selected date range */
+  --color-fg-selected: var(--neutral-50);
+  /* Focus and hover feedback */
+  --color-interactive-feedback: var(--neutral-400);
 
 
   /* ===All new things below=== */
@@ -84,7 +84,7 @@ main {
 
 /* Keep keyboard focus visible on all controls and links. */
 :focus-visible {
-  outline: 2px solid var(--color-brand-accent);
+  outline: 2px solid var(--color-interactive-feedback);
   outline-offset: 2px;
 }
 

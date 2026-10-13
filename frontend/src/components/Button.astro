@@ -19,12 +19,12 @@ const { buttonText, type = "button", ...rest } = Astro.props;
 
 		&:hover {
 			background-color: var(--color-text-primary);
-			border-color: var(--color-brand-primary);
+			border-color: var(--color-text-primary);
 			color: var(--color-bg);
 		}
 
 		&:active {
-			border-color: var(--color-brand-primary);
+			border-color: var(--color-text-primary);
 			transform: scale(0.99);
 		}
 	}
