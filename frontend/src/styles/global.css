@@ -9,38 +9,49 @@
   --green-800: oklch(0.2586 0.035 174.9);
   --green-900: oklch(0.218589 0.005042 173.9);
 
-  --neutral-50: oklch(97.547% 0.00722 132.997);
-  --neutral-800: oklch(0.2147 0.0058 285.9);
-  --neutral-900: oklch(0.165 0.0017 17.33);
-
   --border-size: 1px;
   --border-radius: 10px;
   --content-width: min(100% - 2rem, 90rem);
+
+  /* ===All new things below=== */
+  --neutral-50: oklch(0.9389 0.0063 255.48);
+  --neutral-100: oklch(0.8336 0.013 255.52);
+  --neutral-400: oklch(0.6664 0.0206 255.58);
+  --neutral-800: oklch(0.1949 0.0068 258.37);
+  --neutral-900: oklch(0.165 0.0017 17.33);
 }
 
 /* Layer 2: Semantic tokens */
 :root {
   /* Background */
-  --color-bg-default: var(--neutral-900);
-  --color-surface-header: oklch(from var(--color-bg-default) calc(l - 0.015) c h);
+  --color-bg: var(--neutral-800);
+  --color-surface-header: oklch(from var(--color-bg) calc(l - 0.015) c h);
   --color-surface-raised: var(--neutral-800);
   --color-surface-hover: var(--green-800);
-  /* Primary for headers and hover effects on text */
-  --color-text-primary: var(--neutral-50);
-  /* For normal body text */
-  --color-text-secondary: oklch(from var(--color-text-primary) l c h / 0.9);
+
   /* For links */
-  --color-brand-primary: var(--lime-100);
+  --color-brand-primary: var(--neutral-50);
   /* For elements with interactivity (buttons, hover effects, other clickable things) */
-  --color-brand-accent: var(--lime-50);
+  --color-brand-accent: var(--neutral-400);
   --color-brand-accent-selected: var(--lime-100);
     /* Borders */
-  --color-border: oklch(from var(--color-bg-default) calc(l + 0.355) c h);
+  --color-border: oklch(from var(--color-bg) calc(l + 0.355) c h);
+
+  /* ===All new things below=== */
+  /* Background */
+  --color-bg: var(--neutral-800);
+
+  /* Headers, links */
+  --color-text-primary: var(--neutral-50);
+  /* For normal body text */
+  --color-text-secondary: var(--neutral-100);
+  /* For less prominent text, such as captions or hints */
+  --color-text-muted: var(--neutral-400);
 }
 
 
 html {
-  background-color: var(--color-bg-default);
+  background-color: var(--color-bg);
   color-scheme: dark;
 }
 
@@ -67,7 +78,7 @@ main {
 }
 
 ::selection {
-  color: var(--color-bg-default);
+  color: var(--color-bg);
   background-color: var(--color-brand-accent);
 }
 
@@ -84,15 +95,18 @@ p {
   color: var(--color-text-secondary);
 }
 
+small {
+  color: var(--color-text-muted);
+}
+
 
 a {
-  display: block;
-  text-align: center;
   text-decoration: none;
   font-weight: bold;
-  color: var(--color-brand-primary);
+  color: var(--color-text-primary);
 }
 
 a:hover {
-  color: var(--color-brand-accent);
+  color: var(--color-bg);
+  background-color: var(--color-text-primary);
 }
