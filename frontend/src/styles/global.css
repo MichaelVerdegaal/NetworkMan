@@ -79,7 +79,7 @@ main {
 
 ::selection {
   color: var(--color-bg);
-  background-color: var(--color-brand-accent);
+  background-color: var(--neutral-50);
 }
 
 h1,
