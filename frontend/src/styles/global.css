@@ -42,15 +42,17 @@
   /* Typography */
   --font-heading: var(--font-paper-mono);
   --font-heading-weight: 600;
-  --font-heading-feature-settings: normal;
+  --font-heading-feature-settings: "ss02", "ss03", "ss04";
   --font-heading-variant-numeric: normal;
+
   --font-body: var(--font-paper-mono);
   --font-body-weight: 400;
-  --font-body-feature-settings: normal;
+  --font-body-feature-settings: "ss02", "ss03", "ss04";
   --font-body-variant-numeric: normal;
+
   --font-code: var(--font-paper-mono);
-  --font-code-weight: 100;
-  --font-code-feature-settings: "cv01", "ss03";
+  --font-code-weight: 400;
+  --font-code-feature-settings: "ss01", "cv01";
   --font-code-variant-numeric: slashed-zero;
 }
 
@@ -108,7 +110,7 @@ code,
 pre,
 th {
   font-family: var(--font-code);
-  font-weight: 400;
+  font-weight: var(--font-code-weight);
   font-feature-settings: var(--font-code-feature-settings);
   font-variant-numeric: var(--font-code-variant-numeric);
 }
