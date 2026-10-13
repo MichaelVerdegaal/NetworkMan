@@ -6,9 +6,17 @@ export default defineConfig({
   adapter: node({
     mode: 'standalone',
   }),
-   fonts: [{
-    provider: fontProviders.fontsource(),
-    name: "Kode Mono",
-    cssVariable: "--font-main",
+  fonts: [{
+    provider: fontProviders.local(),
+    name: "Paper Mono",
+    cssVariable: "--font-paper-mono",
+    fallbacks: ["monospace"],
+    options: {
+      variants: [{
+        src: ["./src/assets/fonts/PaperMono-wght.woff2"],
+        weight: "100 800",
+        style: "normal",
+      }],
+    },
   }],
 });

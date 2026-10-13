@@ -115,10 +115,16 @@ try {
 		background: var(--color-fg);
 		vertical-align: baseline;
 	}
+	th {
+		color: var(--color-text-primary);
+	}
+
+	td {
+		color: var(--color-text-secondary);
+	}
 
 	th,
 	td {
-		color: var(--color-text-primary);
 		/* The wrapper draws the outer frame; cells draw the inner grid. */
 		border-inline-end: var(--border-size) solid var(--color-border);
 		border-block-end: var(--border-size) solid var(--color-border);
