@@ -1,8 +1,5 @@
 /* Layer 1: Primitives */
 :root {
-  --lime-50: oklch(0.9271 0.2181 125.62);
-  --lime-100: oklch(0.86735 0.220304 125.8335);
-
   --green-50: oklch(0.98 0.0362 109.15);
   --green-500: oklch(0.5576 0.1459 148.53);
   --green-200: oklch(0.7977 0.2003 135.83);
@@ -24,8 +21,6 @@
 /* Layer 2: Semantic tokens */
 :root {
   /* Background */
-  --color-bg: var(--neutral-800);
-  --color-surface-header: oklch(from var(--color-bg) calc(l - 0.015) c h);
   --color-surface-raised: var(--neutral-800);
   --color-surface-hover: var(--green-800);
 
@@ -33,13 +28,13 @@
   --color-brand-primary: var(--neutral-50);
   /* For elements with interactivity (buttons, hover effects, other clickable things) */
   --color-brand-accent: var(--neutral-400);
-  --color-brand-accent-selected: var(--lime-100);
     /* Borders */
   --color-border: oklch(from var(--color-bg) calc(l + 0.355) c h);
 
   /* ===All new things below=== */
   /* Background */
   --color-bg: var(--neutral-800);
+  --color-bg-header: oklch(from var(--color-bg) calc(l - 0.015) c h);
 
   /* Headers, links */
   --color-text-primary: var(--neutral-50);

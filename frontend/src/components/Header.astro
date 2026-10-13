@@ -1,5 +1,4 @@
 ---
-import "../styles/header.css";
 import Navigation from "./Navigation.astro";
 ---
 
@@ -8,3 +7,10 @@ import Navigation from "./Navigation.astro";
 		<Navigation />
 	</nav>
 </header>
+
+<style>
+	header {
+		background-color: var(--color-bg-header);
+		border-bottom: var(--border-size) solid var(--color-border);
+	}
+</style>
