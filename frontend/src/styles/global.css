@@ -16,7 +16,7 @@
 /* Layer 2: Semantic tokens */
 :root {
   /* Hovered and highlighted surfaces */
-  --color-fg-highlight: var(--neutral-700);
+  --color-fg-highlight: var(--neutral-400);
   /* Selected date range */
   --color-fg-selected: var(--neutral-50);
   /* Focus and hover feedback */
@@ -26,8 +26,9 @@
   /* ===All new things below=== */
   /* Background */
   --color-bg: var(--neutral-800);
+  --color-fg: var(--neutral-700);
   --color-bg-header: oklch(from var(--color-bg) calc(l - 0.015) c h);
-  --color-fg: var(--neutral-800);
+
 
   /* Borders */
   --color-border: oklch(from var(--color-bg) calc(l + 0.355) c h);
