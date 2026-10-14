@@ -18,13 +18,13 @@ const { buttonText, type = "button", ...rest } = Astro.props;
 		justify-content: center;
 
 		&:hover {
-			background-color: var(--color-text-primary);
+			background-color: var(--color-fg-selected);
 			border-color: var(--color-text-primary);
 			color: var(--color-bg);
 		}
 
 		&:active {
-			border-color: var(--color-text-primary);
+			border-color: var(--color-fg-selected);
 			transform: scale(0.99);
 		}
 	}

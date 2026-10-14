@@ -133,6 +133,17 @@ const { ...rest } = Astro.props;
 	}
 
 	.calendarPopover {
+		--date-range-day-hover-bg: color-mix(
+			in oklch,
+			var(--color-fg) 78%,
+			var(--color-text-primary)
+		);
+		--date-range-selection-bg: color-mix(
+			in oklch,
+			var(--color-fg) 50%,
+			var(--color-interactive-feedback)
+		);
+
 		inset: auto;
 		margin: 0.35rem 0 0;
 		padding: 0.85rem;
@@ -194,24 +205,28 @@ const { ...rest } = Astro.props;
 		width: 2.1rem;
 		height: 2.1rem;
 		padding: 0;
-		color: var(--color-text-primary);
+		color: var(--color-text-secondary);
 		border: none;
 		border-radius: var(--border-radius);
 		font: inherit;
 		cursor: pointer;
 	}
 
-	calendar-month::part(selected) {
-		color: var(--color-text-primary);
-		background-color: var(--color-bg-header);
-	}
-
 	calendar-month::part(button):hover {
-		background-color: var(--color-fg-highlight);
+		color: var(--color-text-primary);
+		background-color: var(--date-range-day-hover-bg);
 	}
 
 	calendar-month::part(outside) {
-		color: var(--color-text-secondary);
+		color: var(--color-text-muted);
+	}
+
+	calendar-month::part(selected),
+	calendar-month::part(range-inner),
+	calendar-month::part(range-start),
+	calendar-month::part(range-end) {
+		color: var(--color-text-primary);
+		background-color: var(--date-range-selection-bg);
 	}
 
 	calendar-month::part(disallowed) {
@@ -221,8 +236,6 @@ const { ...rest } = Astro.props;
 	}
 
 	calendar-month::part(range-inner) {
-		color: var(--color-bg);
-		background-color: var(--color-fg-selected);
 		border-radius: 0;
 	}
 
