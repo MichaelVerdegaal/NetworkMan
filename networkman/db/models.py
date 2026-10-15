@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 from typing import final, override
 
+from sqlalchemy import CheckConstraint, ForeignKeyConstraint
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import DateTime, TypeDecorator
@@ -61,17 +62,44 @@ class Base(DeclarativeBase):
     """Declarative base for database models."""
 
 
+@final
+class Host(Base):
+    """Database record for an observed network host."""
+
+    __tablename__: str = "hosts"
+    __table_args__: tuple[CheckConstraint, ...] = (
+        CheckConstraint("host_type IN ('local', 'global')"),
+    )
+
+    ip_address: Mapped[str] = mapped_column(primary_key=True)
+    mac_address: Mapped[str] = mapped_column(primary_key=True)
+    host_type: Mapped[str] = mapped_column()
+
+
+@final
 class Flow(Base):
     """Database record for a captured network flow."""
 
-    __tablename__ = "flows"
+    __tablename__: str = "flows"
+    __table_args__: tuple[ForeignKeyConstraint, ...] = (
+        ForeignKeyConstraint(
+            ["src_ip", "src_mac"],
+            ["hosts.ip_address", "hosts.mac_address"],
+            name="fk_flows_src_host",
+        ),
+        ForeignKeyConstraint(
+            ["dst_ip", "dst_mac"],
+            ["hosts.ip_address", "hosts.mac_address"],
+            name="fk_flows_dst_host",
+        ),
+    )
 
     src_ip: Mapped[str] = mapped_column(primary_key=True)
     src_port: Mapped[int] = mapped_column(primary_key=True)
-    src_mac: Mapped[str]
+    src_mac: Mapped[str] = mapped_column()
     dst_ip: Mapped[str] = mapped_column(primary_key=True)
     dst_port: Mapped[int] = mapped_column(primary_key=True)
-    dst_mac: Mapped[str]
-    protocol: Mapped[str]
+    dst_mac: Mapped[str] = mapped_column()
+    protocol: Mapped[str] = mapped_column()
     first_seen: Mapped[datetime] = mapped_column(UTCDateTime(), primary_key=True)
     last_seen: Mapped[datetime] = mapped_column(UTCDateTime(), primary_key=True)

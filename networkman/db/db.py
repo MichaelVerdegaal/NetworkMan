@@ -39,10 +39,7 @@ def _set_sqlite_pragmas(
 
 
 def init_db() -> None:
-    """Create mapped tables that do not already exist.
-
-    Existing tables and their rows are left unchanged.
-    """
+    """Create mapped tables that do not already exist."""
     Base.metadata.create_all(engine)
 
 

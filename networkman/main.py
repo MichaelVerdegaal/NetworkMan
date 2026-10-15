@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from ipaddress import ip_address
 from typing import Any
 
 import polars as pl
@@ -6,6 +7,7 @@ from loguru import logger
 from nfstream import NFStreamer
 from nfstream.flow import NFlow
 from sqlalchemy import insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from networkman.capture import init_streamer
 from networkman.config import OUTPUT_DIR
@@ -15,7 +17,7 @@ from networkman.constants import (
     FlowApplicationConfidence,
     FlowTunnelID,
 )
-from networkman.db import Flow, SessionFactory, init_db
+from networkman.db import Flow, Host, SessionFactory, init_db
 
 # Set up database
 init_db()
@@ -32,6 +34,7 @@ logger.info(f"Capturing flows from'{SOURCE}'")
 
 captured_flows: list[dict[str, Any]] = []
 database_flows: list[dict[str, object]] = []
+database_hosts: dict[tuple[str, str], str] = {}
 for flow in my_streamer:
     flow: NFlow
 
@@ -60,6 +63,12 @@ for flow in my_streamer:
 
     logger.info(f"\tCaptured flow {flow.id}")
     captured_flows.append(flow_dict)
+    for ip_column, mac_column in (("src_ip", "src_mac"), ("dst_ip", "dst_mac")):
+        host_ip: str = flow_dict[ip_column]
+        host_mac: str = flow_dict[mac_column]
+        address = ip_address(host_ip)
+        database_hosts[(host_ip, host_mac)] = "global" if address.is_global else "local"
+
     database_flows.append(
         {
             "src_ip": flow_dict["src_ip"],
@@ -77,5 +86,20 @@ for flow in my_streamer:
 df: pl.DataFrame = pl.DataFrame(captured_flows)
 if database_flows:
     with SessionFactory.begin() as session:
+        host_insert = sqlite_insert(Host.__table__).values(
+            [
+                {
+                    "ip_address": host_ip,
+                    "mac_address": host_mac,
+                    "host_type": host_type,
+                }
+                for (host_ip, host_mac), host_type in database_hosts.items()
+            ]
+        )
+        session.execute(
+            host_insert.on_conflict_do_nothing(
+                index_elements=[Host.ip_address, Host.mac_address]
+            )
+        )
         session.execute(insert(Flow), database_flows)
 logger.info(f"{df.describe()}")
