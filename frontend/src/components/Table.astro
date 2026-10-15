@@ -1,4 +1,16 @@
 ---
+import {
+	DataTable,
+	DataTableHeader,
+	DataTableColumn,
+	DataTableBody,
+	DataTableRow,
+	DataTableCell,
+	DataTableSearch,
+	DataTableInfo,
+	DataTablePagination,
+} from "accessible-astro-components";
+
 interface Props {
 	start: string;
 	end: string;
@@ -49,104 +61,160 @@ try {
 }
 ---
 
-<!-- Data fetched when the deferred table renders -->
-<div class="table-container">
-	<table>
-		<thead>
-			<tr>
-				<th scope="column">Src IP</th>
-				<th scope="column" aria-label="Source port" title="Source port">Src port</th>
-				<th scope="column">Src MAC</th>
-				<th scope="column">Dst IP</th>
-				<th scope="column" aria-label="Destination port" title="Dst port">Dst port</th>
-				<th scope="column">Dst MAC</th>
-				<th scope="column" aria-label="Protocol" title="Protocol">Protocol</th>
-				<th scope="column" aria-label="First seen packet" title="First seen packet"
-					>First seen</th
+<!-- Data fetched when the deferred table renders -->{
+	flows.length === 0 ?
+		<p>No flows found.</p>
+	:	<DataTable caption="Flows" captionHidden pageSize={25} class="flows-table">
+			<DataTableSearch
+				slot="search"
+				label="Search flows"
+				showLabel={false}
+				placeholder="Search flows"
+			/>
+			<DataTableInfo slot="info" start={1} end={flows.length} total={flows.length} />
+			<DataTableHeader>
+				<DataTableColumn sortable width="16ch">
+					Src IP
+				</DataTableColumn>
+				<DataTableColumn
+					sortable
+					width="11ch"
+					aria-label="Source port"
+					title="Source port"
 				>
-				<th scope="column" aria-label="Last seen packet" title="Last seen packet"
-					>Last seen</th
+					Src port
+				</DataTableColumn>
+				<DataTableColumn sortable width="19ch">
+					Src MAC
+				</DataTableColumn>
+				<DataTableColumn sortable width="16ch">
+					Dst IP
+				</DataTableColumn>
+				<DataTableColumn
+					sortable
+					width="11ch"
+					aria-label="Destination port"
+					title="Destination port"
 				>
-			</tr>
-		</thead>
-		<tbody>
-			{
-				flows.length === 0 && (
-					<tr>
-						<td colspan="9">No flows found.</td>
-					</tr>
-				)
-			}
-			{
-				flows.map((flow) => (
-					<tr>
-						<td>{flow.src_ip}</td>
-						<td>{flow.src_port}</td>
-						<td>{flow.src_mac}</td>
-						<td>{flow.dst_ip}</td>
-						<td>{flow.dst_port}</td>
-						<td>{flow.dst_mac}</td>
-						<td>{flow.protocol}</td>
-						<td>{timestampFormatter.format(new Date(flow.first_seen))}</td>
-						<td>{timestampFormatter.format(new Date(flow.last_seen))}</td>
-					</tr>
-				))
-			}
-		</tbody>
-	</table>
-</div>
+					Dst port
+				</DataTableColumn>
+				<DataTableColumn sortable width="19ch">
+					Dst MAC
+				</DataTableColumn>
+				<DataTableColumn sortable width="11ch">
+					Protocol
+				</DataTableColumn>
+				<DataTableColumn sortable width="21ch" title="First seen packet">
+					First seen
+				</DataTableColumn>
+				<DataTableColumn sortable width="21ch" title="Last seen packet">
+					Last seen
+				</DataTableColumn>
+			</DataTableHeader>
+			<DataTableBody>
+				{flows.map((flow) => (
+					<DataTableRow>
+						<DataTableCell>{flow.src_ip}</DataTableCell>
+						<DataTableCell>{flow.src_port}</DataTableCell>
+						<DataTableCell>{flow.src_mac}</DataTableCell>
+						<DataTableCell>{flow.dst_ip}</DataTableCell>
+						<DataTableCell>{flow.dst_port}</DataTableCell>
+						<DataTableCell>{flow.dst_mac}</DataTableCell>
+						<DataTableCell>{flow.protocol}</DataTableCell>
+						<DataTableCell>
+							{timestampFormatter.format(new Date(flow.first_seen))}
+						</DataTableCell>
+						<DataTableCell>
+							{timestampFormatter.format(new Date(flow.last_seen))}
+						</DataTableCell>
+					</DataTableRow>
+				))}
+			</DataTableBody>
+			<DataTablePagination slot="footer" client ariaLabel="Flows pagination" />
+		</DataTable>
+}
 
 <style>
-	table {
-		background-color: var(--color-bg);
-		text-align: left;
-		/* Separate borders let the rounded wrapper clip the table cleanly. */
-		border-collapse: separate;
-		border-spacing: 0;
-		width: 100%;
-	}
-
-	.table-container {
-		width: 100%;
-		border-radius: 10px;
-		/* Keep wide tables scrollable without changing page layout. */
-		overflow-x: auto;
-		border: var(--border-size) solid var(--color-border);
-	}
-
-	thead {
-		background: var(--color-fg);
-		vertical-align: baseline;
-	}
-
-	th {
-		color: var(--color-text-primary);
-	}
-
-	td {
+	/* Map DataTable tokens to the site palette. */
+	:global(.flows-table) {
+		--data-table-border: var(--color-border);
+		--data-table-divider: var(--color-border);
+		--data-table-surface: var(--color-bg);
+		--data-table-header-surface: var(--color-fg);
+		/* Hover on sort and clear buttons; row hover is set below. */
+		--data-table-row-hover: var(--color-bg);
+		--data-table-muted: var(--color-text-muted);
+		--data-table-focus: var(--color-interactive-feedback);
+		/* Sum of the column widths: scroll instead of squeezing columns. */
+		--data-table-min-width: 145ch;
 		color: var(--color-text-secondary);
 	}
 
-	th,
-	td {
-		white-space: nowrap;
-		/* The wrapper draws the outer frame; cells draw the inner grid. */
+	:global(.flows-table .data-table__scroll) {
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+		box-shadow: none;
+	}
+
+	:global(.flows-table .data-table__column),
+	:global(.flows-table .data-table__cell) {
+		/* Inner grid: cells draw right and top lines, the wrapper draws the frame.
+		   Top lines (not bottom) so hidden rows from pagination never leave a double line. */
+		border-block-end: 0;
 		border-inline-end: var(--border-size) solid var(--color-border);
-		border-block-end: var(--border-size) solid var(--color-border);
 		padding: 0.2rem 0.1rem 0.2rem 0.4rem;
+		line-height: normal;
 		vertical-align: bottom;
 	}
 
-	tr > :last-child {
+	:global(.flows-table .data-table__cell) {
+		border-block-start: var(--border-size) solid var(--color-border);
+		color: var(--color-text-secondary);
+	}
+
+	:global(.flows-table .data-table__column) {
+		color: var(--color-text-primary);
+		font-size: inherit;
+		white-space: nowrap;
+	}
+
+	:global(.flows-table tr > :last-child) {
 		border-inline-end: 0;
 	}
 
-	tbody tr:last-child > * {
-		border-block-end: 0;
+	/* The sort button carries the header padding. */
+	:global(.flows-table .data-table__column--sortable) {
+		padding: 0;
 	}
 
-	tr:hover td {
+	:global(.flows-table .data-table__sort) {
+		padding: 0.2rem 0.1rem 0.2rem 0.4rem;
+		min-block-size: 0;
+	}
+
+	:global(.flows-table .data-table__row:hover > .data-table__cell) {
 		background-color: var(--color-text-primary);
 		color: var(--color-bg);
+	}
+
+	:global(.flows-table .data-table__search input) {
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+		min-block-size: 0;
+		padding-block: 0.3rem;
+		padding-inline: 0.4rem 2.5rem;
+	}
+
+	/* The package's rule for this sits inside :where(), which drops pseudo-elements, so Chrome shows a second X. */
+	:global(.flows-table .data-table__search input::-webkit-search-cancel-button) {
+		-webkit-appearance: none;
+		appearance: none;
+	}
+
+	:global(.flows-table .data-table__pages button) {
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+		inline-size: 2rem;
+		block-size: 2rem;
 	}
 </style>
