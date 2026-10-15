@@ -1,19 +1,55 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 
-const pageTitle = "Home";
+const pageTitle = "";
 ---
 
 <BaseLayout pageTitle={pageTitle}>
-	<canvas
-		id="home-night"
-		role="img"
-		aria-label="a house at night sending wifi rings and packets up into the sky"
-	></canvas>
-	<a href="/flows">Flows</a>
-	<a href="/about">About</a>
+	<div id="home-night-banner">
+		<canvas
+			id="home-night"
+			role="img"
+			aria-label="a house at night sending wifi rings and packets up into the sky"
+		></canvas>
+	</div>
 </BaseLayout>
 
+<style>
+	:global(body:has(#home-night-banner)) {
+		display: flex;
+		flex-direction: column;
+		height: 100dvh;
+	}
+
+	:global(body:has(#home-night-banner) > header) {
+		flex-shrink: 0;
+	}
+
+	:global(main:has(#home-night-banner)) {
+		flex: 1;
+		min-height: 0;
+		width: 100%;
+		padding: 0;
+	}
+
+	:global(main:has(#home-night-banner) > h1:empty) {
+		display: none;
+	}
+
+	#home-night-banner {
+		width: 100%;
+		height: 100%;
+		background: #05060a;
+		overflow: hidden;
+	}
+
+	#home-night {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+</style>
+
 <script>
-	import "../scripts/home-night";
+	import "../scripts/home-banner";
 </script>
