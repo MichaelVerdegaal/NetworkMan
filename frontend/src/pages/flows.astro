@@ -3,7 +3,6 @@ export const prerender = false;
 
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Table from "../components/Table.astro";
-import FlexLayout from "../layouts/FlexLayout.astro";
 import Button from "../components/Button.astro";
 import DateRangeInput from "../components/DateRangeInput.astro";
 
@@ -11,15 +10,14 @@ const pageTitle = "Flows";
 ---
 
 <BaseLayout pageTitle={pageTitle}>
-	<form method="get">
-		<FlexLayout justify="flex-start">
-			<DateRangeInput id="date-range-input" />
-			<Button buttonText="Select" type="submit" />
-		</FlexLayout>
-	</form>
 	<Table
 		server:defer
 		start={Astro.url.searchParams.get("start") ?? ""}
 		end={Astro.url.searchParams.get("end") ?? ""}
-	/>
+	>
+		<form method="get" class="flows-date-filter" slot="filter">
+			<DateRangeInput id="date-range-input" />
+			<Button buttonText="Select" type="submit" />
+		</form>
+	</Table>
 </BaseLayout>

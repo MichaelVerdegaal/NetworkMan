@@ -71,6 +71,7 @@ try {
 				showLabel={false}
 				placeholder="Search flows"
 			/>
+			<slot name="filter" slot="search" />
 			<DataTableInfo slot="info" start={1} end={flows.length} total={flows.length} />
 			<DataTableHeader>
 				<DataTableColumn sortable width="16ch">
@@ -148,6 +149,13 @@ try {
 		/* Sum of the column widths: scroll instead of squeezing columns. */
 		--data-table-min-width: 145ch;
 		color: var(--color-text-secondary);
+	}
+
+	:global(.flows-table .flows-date-filter) {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0;
 	}
 
 	:global(.flows-table .data-table__scroll) {
