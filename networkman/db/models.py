@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import final, override
 
-from sqlalchemy import CheckConstraint, ForeignKeyConstraint
+from sqlalchemy import CheckConstraint, ForeignKey
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import DateTime, TypeDecorator
@@ -63,17 +63,45 @@ class Base(DeclarativeBase):
 
 
 @final
-class Host(Base):
-    """Database record for an observed network host."""
+class Device(Base):
+    """A physical network interface on the LAN, identified by its MAC."""
 
-    __tablename__: str = "hosts"
+    __tablename__: str = "devices"
+
+    mac_address: Mapped[str] = mapped_column(primary_key=True)
+    first_seen: Mapped[datetime] = mapped_column(UTCDateTime())
+    last_seen: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+@final
+class Address(Base):
+    """An IP address seen in a flow, on the LAN or remote."""
+
+    __tablename__: str = "addresses"
     __table_args__: tuple[CheckConstraint, ...] = (
-        CheckConstraint("host_type IN ('local', 'global')"),
+        CheckConstraint("ip_version IN (4, 6)"),
+        CheckConstraint("scope IN ('lan', 'remote')"),
     )
 
     ip_address: Mapped[str] = mapped_column(primary_key=True)
-    mac_address: Mapped[str] = mapped_column(primary_key=True)
-    host_type: Mapped[str] = mapped_column()
+    ip_version: Mapped[int] = mapped_column()
+    scope: Mapped[str] = mapped_column()
+
+
+@final
+class DeviceAddress(Base):
+    """Which device held which LAN address, and when."""
+
+    __tablename__: str = "device_addresses"
+
+    mac_address: Mapped[str] = mapped_column(
+        ForeignKey("devices.mac_address"), primary_key=True
+    )
+    ip_address: Mapped[str] = mapped_column(
+        ForeignKey("addresses.ip_address"), primary_key=True
+    )
+    first_seen: Mapped[datetime] = mapped_column(UTCDateTime())
+    last_seen: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
 @final
@@ -81,23 +109,16 @@ class Flow(Base):
     """Database record for a captured network flow."""
 
     __tablename__: str = "flows"
-    __table_args__: tuple[ForeignKeyConstraint, ...] = (
-        ForeignKeyConstraint(
-            ["src_ip", "src_mac"],
-            ["hosts.ip_address", "hosts.mac_address"],
-            name="fk_flows_src_host",
-        ),
-        ForeignKeyConstraint(
-            ["dst_ip", "dst_mac"],
-            ["hosts.ip_address", "hosts.mac_address"],
-            name="fk_flows_dst_host",
-        ),
-    )
 
-    src_ip: Mapped[str] = mapped_column(primary_key=True)
+    src_ip: Mapped[str] = mapped_column(
+        ForeignKey("addresses.ip_address"), primary_key=True
+    )
     src_port: Mapped[int] = mapped_column(primary_key=True)
+    # Raw observation: the MAC names a device only when the IP is on the LAN.
     src_mac: Mapped[str] = mapped_column()
-    dst_ip: Mapped[str] = mapped_column(primary_key=True)
+    dst_ip: Mapped[str] = mapped_column(
+        ForeignKey("addresses.ip_address"), primary_key=True
+    )
     dst_port: Mapped[int] = mapped_column(primary_key=True)
     dst_mac: Mapped[str] = mapped_column()
     protocol: Mapped[str] = mapped_column()

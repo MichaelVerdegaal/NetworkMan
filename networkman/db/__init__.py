@@ -1,9 +1,11 @@
 from .db import SessionFactory, engine, get_session, init_db
-from .models import Flow, Host
+from .models import Address, Device, DeviceAddress, Flow
 
 __all__ = [
+    "Address",
+    "Device",
+    "DeviceAddress",
     "Flow",
-    "Host",
     "SessionFactory",
     "engine",
     "get_session",
