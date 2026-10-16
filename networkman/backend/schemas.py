@@ -17,6 +17,8 @@ class FlowSchema(BaseModel):
     protocol: str
     first_seen: datetime
     last_seen: datetime
+    src_device_mac: str | None = None
+    dst_device_mac: str | None = None
 
 
 class DeviceSchema(BaseModel):

@@ -11,10 +11,10 @@ const pageTitle = "Flows";
 const columns: Column[] = [
 	{ key: "src_ip", label: "Src IP", widthCh: 16 },
 	{ key: "src_port", label: "Src port", widthCh: 11, title: "Source port" },
-	{ key: "src_mac", label: "Src MAC", widthCh: 19 },
+	{ key: "src_mac", label: "Src MAC", widthCh: 19, linkKey: "src_device_mac" },
 	{ key: "dst_ip", label: "Dst IP", widthCh: 16 },
 	{ key: "dst_port", label: "Dst port", widthCh: 11, title: "Destination port" },
-	{ key: "dst_mac", label: "Dst MAC", widthCh: 19 },
+	{ key: "dst_mac", label: "Dst MAC", widthCh: 19, linkKey: "dst_device_mac" },
 	{ key: "protocol", label: "Protocol", widthCh: 11 },
 	{
 		key: "first_seen",

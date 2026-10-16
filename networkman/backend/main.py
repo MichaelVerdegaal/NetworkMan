@@ -35,13 +35,15 @@ def get_flows(
     session: Annotated[Session, Depends(get_session)],
     start: AwareDatetime | None = None,
     end: AwareDatetime | None = None,
+    mac: str | None = None,
 ) -> dict[str, list[FlowSchema]]:
-    """Return recent flows matching an optional UTC timestamp range.
+    """Return recent flows matching optional time bounds and a LAN device.
 
     Args:
         session: Request-scoped database session.
         start: Inclusive lower bound for the first-seen timestamp.
         end: Exclusive upper bound for the first-seen timestamp.
+        mac: Optional device MAC; match flows involving one of its LAN IPs.
 
     Returns:
         A response dictionary containing validated flow records.
@@ -55,8 +57,17 @@ def get_flows(
             detail="start must be earlier than end",
         )
 
-    flow_records: list[Flow] = query_get_flows(session, start, end)
-    return {"flows": [FlowSchema.model_validate(record) for record in flow_records]}
+    flow_records: list[tuple[Flow, str | None, str | None]] = query_get_flows(
+        session, start, end, mac=mac
+    )
+    return {
+        "flows": [
+            FlowSchema.model_validate(flow).model_copy(
+                update={"src_device_mac": src_mac, "dst_device_mac": dst_mac}
+            )
+            for flow, src_mac, dst_mac in flow_records
+        ]
+    }
 
 
 @app.get("/devices")

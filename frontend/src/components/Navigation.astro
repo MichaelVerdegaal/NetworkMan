@@ -4,8 +4,8 @@ const { pathname } = Astro.url;
 const currentPath = pathname.replace(/\/+$/, "") || "/";
 
 const navItems = [
-	{ endpoint: "/flows", text: "Flows" },
 	{ endpoint: "/devices", text: "Devices" },
+	{ endpoint: "/flows", text: "Flows" },
 	{ endpoint: "/about", text: "About" },
 ];
 ---
