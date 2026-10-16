@@ -7,10 +7,10 @@ from pydantic import AwareDatetime
 from sqlalchemy.orm import Session
 
 from networkman.db import get_session, init_db
-from networkman.db.models import Flow
-from networkman.db.queries import query_get_flows
+from networkman.db.models import Device, Flow
+from networkman.db.queries import query_get_devices, query_get_flows
 
-from .schemas import FlowSchema
+from .schemas import DeviceSchema, FlowSchema
 
 
 @asynccontextmanager
@@ -57,3 +57,21 @@ def get_flows(
 
     flow_records: list[Flow] = query_get_flows(session, start, end)
     return {"flows": [FlowSchema.model_validate(record) for record in flow_records]}
+
+
+@app.get("/devices")
+def get_devices(
+    session: Annotated[Session, Depends(get_session)],
+) -> dict[str, list[DeviceSchema]]:
+    """Return all LAN devices with the addresses they held.
+
+    Args:
+        session: Request-scoped database session.
+
+    Returns:
+        A response dictionary containing validated device records.
+    """
+    device_records: list[Device] = query_get_devices(session)
+    return {
+        "devices": [DeviceSchema.model_validate(record) for record in device_records]
+    }

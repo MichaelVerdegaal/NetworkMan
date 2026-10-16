@@ -17,3 +17,14 @@ class FlowSchema(BaseModel):
     protocol: str
     first_seen: datetime
     last_seen: datetime
+
+
+class DeviceSchema(BaseModel):
+    """Pydantic Schema for the Device model"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    mac_address: str
+    ip_addresses: list[str]
+    first_seen: datetime
+    last_seen: datetime

@@ -3,7 +3,7 @@ from typing import final, override
 
 from sqlalchemy import CheckConstraint, ForeignKey
 from sqlalchemy.engine import Dialect
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import DateTime, TypeDecorator
 
 
@@ -71,6 +71,14 @@ class Device(Base):
     mac_address: Mapped[str] = mapped_column(primary_key=True)
     first_seen: Mapped[datetime] = mapped_column(UTCDateTime())
     last_seen: Mapped[datetime] = mapped_column(UTCDateTime())
+    addresses: Mapped[list[DeviceAddress]] = relationship(
+        order_by="DeviceAddress.last_seen.desc()"
+    )
+
+    @property
+    def ip_addresses(self) -> list[str]:
+        """LAN addresses this device held, most recently seen first."""
+        return [address.ip_address for address in self.addresses]
 
 
 @final

@@ -2,18 +2,56 @@
 export const prerender = false;
 
 import BaseLayout from "../layouts/BaseLayout.astro";
-import Table from "../components/Table.astro";
+import Table, { type Column } from "../components/Table.astro";
 import Button from "../components/Button.astro";
 import DateRangeInput from "../components/DateRangeInput.astro";
 
 const pageTitle = "Flows";
+
+const columns: Column[] = [
+	{ key: "src_ip", label: "Src IP", widthCh: 16 },
+	{ key: "src_port", label: "Src port", widthCh: 11, title: "Source port" },
+	{ key: "src_mac", label: "Src MAC", widthCh: 19 },
+	{ key: "dst_ip", label: "Dst IP", widthCh: 16 },
+	{ key: "dst_port", label: "Dst port", widthCh: 11, title: "Destination port" },
+	{ key: "dst_mac", label: "Dst MAC", widthCh: 19 },
+	{ key: "protocol", label: "Protocol", widthCh: 11 },
+	{
+		key: "first_seen",
+		label: "First seen",
+		widthCh: 21,
+		title: "First seen packet",
+		format: "timestamp",
+	},
+	{
+		key: "last_seen",
+		label: "Last seen",
+		widthCh: 21,
+		title: "Last seen packet",
+		format: "timestamp",
+	},
+];
+
+// The form sends calendar days; the API wants an inclusive start and exclusive end in UTC.
+const start = Astro.url.searchParams.get("start");
+const end = Astro.url.searchParams.get("end");
+const query: Record<string, string> = {};
+if (start) query.start = `${start}T00:00:00Z`;
+if (end) {
+	const endExclusive = new Date(`${end}T00:00:00Z`);
+	endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+	query.end = endExclusive.toISOString();
+}
 ---
 
 <BaseLayout pageTitle={pageTitle}>
 	<Table
 		server:defer
-		start={Astro.url.searchParams.get("start") ?? ""}
-		end={Astro.url.searchParams.get("end") ?? ""}
+		endpoint="/flows"
+		responseKey="flows"
+		caption="Flows"
+		columns={columns}
+		query={query}
 	>
 		<form method="get" class="flows-date-filter" slot="filter">
 			<DateRangeInput id="date-range-input" />
@@ -21,3 +59,12 @@ const pageTitle = "Flows";
 		</form>
 	</Table>
 </BaseLayout>
+
+<style>
+	.flows-date-filter {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0;
+	}
+</style>

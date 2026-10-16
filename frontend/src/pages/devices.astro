@@ -2,11 +2,30 @@
 export const prerender = false;
 
 import BaseLayout from "../layouts/BaseLayout.astro";
-import Table from "../components/Table.astro";
-import Button from "../components/Button.astro";
-import DateRangeInput from "../components/DateRangeInput.astro";
+import Table, { type Column } from "../components/Table.astro";
 
 const pageTitle = "Devices";
+
+const columns: Column[] = [
+	{ key: "mac_address", label: "MAC", widthCh: 19 },
+	{
+		key: "ip_addresses",
+		label: "IP addresses",
+		widthCh: 26,
+		title: "Newest first",
+		format: "lines",
+	},
+	{ key: "first_seen", label: "First seen", widthCh: 21, format: "timestamp" },
+	{ key: "last_seen", label: "Last seen", widthCh: 21, format: "timestamp" },
+];
 ---
 
-<BaseLayout pageTitle={pageTitle} />
+<BaseLayout pageTitle={pageTitle}>
+	<Table
+		server:defer
+		endpoint="/devices"
+		responseKey="devices"
+		caption="Devices"
+		columns={columns}
+	/>
+</BaseLayout>
