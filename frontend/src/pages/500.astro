@@ -1,0 +1,37 @@
+---
+export const prerender = false;
+
+import Ascii from "ascii.rest/astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout pageTitle="Server error">
+	<section class="error-page">
+		<Ascii
+			piece="not-found"
+			label="500. Server error."
+			options={{
+				code: "500",
+				title: "server error",
+				message: "something went wrong on our end",
+			}}
+			class="error-art"
+		/>
+		<p>We couldn't complete your request. Please try again in a moment.</p>
+		<a href="/">Return to home</a>
+	</section>
+</BaseLayout>
+
+<style>
+	.error-page {
+		display: grid;
+		justify-items: center;
+		gap: 1.5rem;
+		text-align: center;
+	}
+
+	:global(.error-art) {
+		max-width: 100%;
+		font-size: clamp(0.4rem, 2vw, 1rem);
+	}
+</style>
