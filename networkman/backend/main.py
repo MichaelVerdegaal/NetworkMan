@@ -73,16 +73,18 @@ def get_flows(
 @app.get("/devices")
 def get_devices(
     session: Annotated[Session, Depends(get_session)],
+    mac: str | None = None,
 ) -> dict[str, list[DeviceSchema]]:
-    """Return all LAN devices with the addresses they held.
+    """Return LAN devices with the addresses they held.
 
     Args:
         session: Request-scoped database session.
+        mac: Optional device MAC to return as the only device.
 
     Returns:
         A response dictionary containing validated device records.
     """
-    device_records: list[Device] = query_get_devices(session)
+    device_records: list[Device] = query_get_devices(session, mac=mac)
     return {
         "devices": [DeviceSchema.model_validate(record) for record in device_records]
     }

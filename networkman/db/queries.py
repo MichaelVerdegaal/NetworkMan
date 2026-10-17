@@ -72,14 +72,15 @@ def query_get_flows(
     return [(flow, src_mac, dst_mac) for flow, src_mac, dst_mac in flow_records]
 
 
-def query_get_devices(session: Session) -> list[Device]:
-    """Query Devices table with the LAN addresses each device held
+def query_get_devices(session: Session, mac: str | None = None) -> list[Device]:
+    """Query devices with the LAN addresses they held.
 
     Ordered by last-seen timestamp in descending order. Not limited: a home network
     has tens of devices, not thousands.
 
     Args:
         session: Database session.
+        mac: Optional MAC address to return as the only device.
 
     Returns:
         A list of Device records, each with its addresses loaded
@@ -89,5 +90,7 @@ def query_get_devices(session: Session) -> list[Device]:
         .options(selectinload(Device.addresses))
         .order_by(Device.last_seen.desc())
     )
+    if mac is not None:
+        query = query.where(Device.mac_address == mac)
     device_records = session.scalars(query).all()
     return device_records

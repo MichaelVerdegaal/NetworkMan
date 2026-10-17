@@ -5,6 +5,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import Table, { type Column } from "../components/Table.astro";
 
 const pageTitle = "Devices";
+const mac = Astro.url.searchParams.get("mac") ?? "";
+const query: Record<string, string> = { mac };
 
 const columns: Column[] = [
 	{
@@ -41,5 +43,6 @@ const columns: Column[] = [
 		responseKey="devices"
 		caption="Devices"
 		columns={columns}
+		query={query}
 	/>
 </BaseLayout>
