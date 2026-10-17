@@ -3,16 +3,28 @@ export const prerender = false;
 
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Table, { type Column } from "../components/Table.astro";
-import { Drawer } from "accessible-astro-components";
 
 const pageTitle = "Devices";
-const selectedMac = Astro.url.searchParams.get("mac") ?? "";
 
 const columns: Column[] = [
-	{ key: "mac_address", label: "MAC", widthCh: 19 },
 	{
-		key: "ip_addresses",
-		label: "IP addresses",
+		key: "mac_address",
+		label: "MAC",
+		widthCh: 19,
+		title: "Show the flows of this device",
+		linkKey: "mac_address",
+		linkHref: "/flows?mac=",
+	},
+	{
+		key: "ipv4_addresses",
+		label: "IPv4",
+		widthCh: 16,
+		title: "Newest first",
+		format: "lines",
+	},
+	{
+		key: "ipv6_addresses",
+		label: "IPv6",
 		widthCh: 26,
 		title: "Newest first",
 		format: "lines",
@@ -23,124 +35,11 @@ const columns: Column[] = [
 ---
 
 <BaseLayout pageTitle={pageTitle}>
-	<div class="devices-page" data-selected-mac={selectedMac}>
-		<Table
-			server:defer
-			endpoint="/devices"
-			responseKey="devices"
-			caption="Devices"
-			columns={columns}
-			rowAction={{ label: "View hosts", valueKey: "mac_address" }}
-		/>
-		<button id="device-drawer-trigger" type="button" hidden>
-			Open observed flow peers
-		</button>
-		<Drawer
-			triggerId="device-drawer-trigger"
-			title="Observed flow peers"
-			closeText="Close observed flow peers"
-			class="device-drawer"
-		>
-			<p id="device-drawer-device"></p>
-			<p id="device-drawer-status" role="status">
-				Choose a device to inspect its recent observed peers.
-			</p>
-			<ul id="device-drawer-peers"></ul>
-		</Drawer>
-	</div>
+	<Table
+		server:defer
+		endpoint="/devices"
+		responseKey="devices"
+		caption="Devices"
+		columns={columns}
+	/>
 </BaseLayout>
-
-<script>
-	const page = document.querySelector<HTMLElement>(".devices-page");
-	const drawerTrigger = document.querySelector<HTMLButtonElement>(
-		"#device-drawer-trigger"
-	);
-	const drawer = document.querySelector<HTMLDialogElement>(".device-drawer");
-	const deviceLabel = document.querySelector<HTMLElement>("#device-drawer-device");
-	const status = document.querySelector<HTMLElement>("#device-drawer-status");
-	const peerList = document.querySelector<HTMLUListElement>("#device-drawer-peers");
-	let requestSequence = 0;
-	let lastTrigger: HTMLButtonElement | null = null;
-
-	async function showPeers(mac: string, trigger: HTMLButtonElement): Promise<void> {
-		if (!status || !peerList || !deviceLabel || !drawerTrigger) return;
-
-		lastTrigger = trigger;
-		const requestId = ++requestSequence;
-		deviceLabel.textContent = mac;
-		status.textContent = "Loading recent observed peers…";
-		peerList.replaceChildren();
-		drawerTrigger.click();
-
-		try {
-			const response = await fetch(`/api/flows?mac=${encodeURIComponent(mac)}`);
-			if (!response.ok) throw new Error(`Flow request failed: ${response.status}`);
-
-			const payload: { flows?: Array<Record<string, unknown>> } = await response.json();
-			if (requestId !== requestSequence) return;
-
-			const peers = new Map<string, string | null>();
-			for (const flow of payload.flows ?? []) {
-				const sourceDevice = String(flow.src_device_mac ?? "");
-				const destinationDevice = String(flow.dst_device_mac ?? "");
-				const sourceIsSelected = sourceDevice === mac;
-				const destinationIsSelected = destinationDevice === mac;
-				if (sourceIsSelected === destinationIsSelected) continue;
-
-				const peerIp = String(
-					sourceIsSelected ? (flow.dst_ip ?? "") : (flow.src_ip ?? "")
-				);
-				const peerMac = sourceIsSelected ? destinationDevice : sourceDevice;
-				if (peerIp && peerMac !== mac && !peers.has(peerIp)) {
-					peers.set(peerIp, peerMac || null);
-				}
-			}
-
-			if (peers.size === 0) {
-				status.textContent = "No recent observed peers for this device.";
-				return;
-			}
-
-			status.textContent = `${peers.size} recent observed peer${peers.size === 1 ? "" : "s"}.`;
-			for (const [ip, peerMac] of peers) {
-				const item = document.createElement("li");
-				item.textContent = peerMac ? `${ip} (${peerMac})` : ip;
-				peerList.append(item);
-			}
-		} catch (error) {
-			if (requestId !== requestSequence) return;
-			console.error("Unable to load observed flow peers", error);
-			status.textContent = "Unable to load observed peers. Try again.";
-		}
-	}
-
-	document.addEventListener("click", (event) => {
-		const target = event.target;
-		if (!(target instanceof Element)) return;
-		const action = target.closest<HTMLButtonElement>("[data-table-row-action]");
-		const mac = action?.dataset.rowActionValue;
-		if (action && mac) void showPeers(mac, action);
-	});
-
-	drawer?.addEventListener("close", () => lastTrigger?.focus());
-
-	const deepLinkedMac = page?.dataset.selectedMac;
-	if (deepLinkedMac) {
-		const openMatchingRow = (): boolean => {
-			const action = [
-				...document.querySelectorAll<HTMLButtonElement>("[data-table-row-action]"),
-			].find((button) => button.dataset.rowActionValue === deepLinkedMac);
-			if (!action) return false;
-			void showPeers(deepLinkedMac, action);
-			return true;
-		};
-
-		if (!openMatchingRow() && page) {
-			const observer = new MutationObserver(() => {
-				if (openMatchingRow() || page.querySelector("[data-table]"))
-					observer.disconnect();
-			});
-			observer.observe(page, { childList: true, subtree: true });
-		}
-	}
-</script>

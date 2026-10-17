@@ -1,7 +1,8 @@
+import ipaddress
 from datetime import UTC, datetime
 from typing import final, override
 
-from sqlalchemy import CheckConstraint, ForeignKey
+from sqlalchemy import CheckConstraint, ForeignKey, Index
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import DateTime, TypeDecorator
@@ -76,9 +77,22 @@ class Device(Base):
     )
 
     @property
-    def ip_addresses(self) -> list[str]:
-        """LAN addresses this device held, most recently seen first."""
-        return [address.ip_address for address in self.addresses]
+    def ipv4_addresses(self) -> list[str]:
+        """IPv4 LAN addresses this device held, most recently seen first."""
+        return [
+            address.ip_address
+            for address in self.addresses
+            if ipaddress.ip_address(address.ip_address).version == 4
+        ]
+
+    @property
+    def ipv6_addresses(self) -> list[str]:
+        """IPv6 LAN addresses this device held, most recently seen first."""
+        return [
+            address.ip_address
+            for address in self.addresses
+            if ipaddress.ip_address(address.ip_address).version == 6
+        ]
 
 
 @final
@@ -101,6 +115,10 @@ class DeviceAddress(Base):
     """Which device held which LAN address, and when."""
 
     __tablename__: str = "device_addresses"
+    # Flow queries look up the owner of an IP at a point in time.
+    __table_args__: tuple[Index, ...] = (
+        Index("ix_device_addresses_ip_time", "ip_address", "first_seen", "last_seen"),
+    )
 
     mac_address: Mapped[str] = mapped_column(
         ForeignKey("devices.mac_address"), primary_key=True
@@ -130,5 +148,7 @@ class Flow(Base):
     dst_port: Mapped[int] = mapped_column(primary_key=True)
     dst_mac: Mapped[str] = mapped_column()
     protocol: Mapped[str] = mapped_column()
-    first_seen: Mapped[datetime] = mapped_column(UTCDateTime(), primary_key=True)
+    first_seen: Mapped[datetime] = mapped_column(
+        UTCDateTime(), primary_key=True, index=True
+    )
     last_seen: Mapped[datetime] = mapped_column(UTCDateTime(), primary_key=True)

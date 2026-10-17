@@ -6,7 +6,6 @@ import {
 	DataTableBody,
 	DataTableRow,
 	DataTableCell,
-	DataTableActions,
 	DataTableSearch,
 	DataTableInfo,
 	DataTablePagination,
@@ -20,13 +19,9 @@ export interface Column {
 	widthCh: number;
 	title?: string;
 	format?: "timestamp" | "lines";
+	// The cell links to `${linkHref}${row[linkKey]}` when row[linkKey] is set.
 	linkKey?: string;
-}
-
-interface RowAction {
-	label: string;
-	valueKey: string;
-	widthCh?: number;
+	linkHref?: string;
 }
 
 interface Props {
@@ -35,10 +30,9 @@ interface Props {
 	columns: Column[];
 	caption: string;
 	query?: Record<string, string>;
-	rowAction?: RowAction;
 }
 
-const { endpoint, responseKey, columns, caption, query = {}, rowAction } = Astro.props;
+const { endpoint, responseKey, columns, caption, query = {} } = Astro.props;
 
 const timestampFormatter = new Intl.DateTimeFormat("sv-SE", {
 	year: "numeric",
@@ -76,7 +70,7 @@ try {
 
 const label = caption.toLowerCase();
 // Sum of the column widths: scroll instead of squeezing columns.
-const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (rowAction?.widthCh ?? 0)}ch`;
+const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0)}ch`;
 ---
 
 <!-- Data fetched when the deferred table renders -->{
@@ -106,11 +100,6 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 						{column.label}
 					</DataTableColumn>
 				))}
-				{rowAction && (
-					<DataTableColumn width={`${rowAction.widthCh ?? 12}ch`}>
-						{rowAction.label}
-					</DataTableColumn>
-				)}
 			</DataTableHeader>
 			<DataTableBody>
 				{rows.map((row) => (
@@ -119,28 +108,15 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 							<DataTableCell
 								class={column.format === "lines" ? "site-table__lines" : undefined}
 							>
-								{column.linkKey && row[column.linkKey] ?
+								{column.linkKey && column.linkHref && row[column.linkKey] ?
 									<a
-										href={`/devices?mac=${encodeURIComponent(String(row[column.linkKey]))}`}
+										href={`${column.linkHref}${encodeURIComponent(String(row[column.linkKey]))}`}
 									>
 										{formatCell(row[column.key], column.format)}
 									</a>
 								:	formatCell(row[column.key], column.format)}
 							</DataTableCell>
 						))}
-						{rowAction && (
-							<DataTableActions>
-								<button
-									type="button"
-									class="site-table__row-action"
-									data-table-row-action
-									data-row-action-value={String(row[rowAction.valueKey] ?? "")}
-									aria-label={`${rowAction.label} for ${String(row[rowAction.valueKey] ?? "record")}`}
-								>
-									{rowAction.label}
-								</button>
-							</DataTableActions>
-						)}
 					</DataTableRow>
 				))}
 			</DataTableBody>
@@ -209,6 +185,11 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 		color: var(--color-bg);
 	}
 
+	/* Global links use the row hover background as their color. */
+	:global(.site-table .data-table__row:hover a) {
+		color: inherit;
+	}
+
 	:global(.site-table .data-table__search input) {
 		border: var(--border-size) solid var(--color-border);
 		border-radius: var(--border-radius);
@@ -228,22 +209,6 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 		border-radius: var(--border-radius);
 		inline-size: 2rem;
 		block-size: 2rem;
-	}
-
-	:global(.site-table__row-action) {
-		border: var(--border-size) solid var(--color-border);
-		border-radius: var(--border-radius);
-		padding: 0.2rem 0.4rem;
-		background: var(--color-fg);
-		color: var(--color-text-secondary);
-		font: inherit;
-		cursor: pointer;
-	}
-
-	:global(.site-table__row-action:hover),
-	:global(.site-table__row-action:focus-visible) {
-		background: var(--color-text-primary);
-		color: var(--color-bg);
 	}
 
 	/* One list item per line. */

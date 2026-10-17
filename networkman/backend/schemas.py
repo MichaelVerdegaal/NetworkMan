@@ -27,6 +27,7 @@ class DeviceSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     mac_address: str
-    ip_addresses: list[str]
+    ipv4_addresses: list[str]
+    ipv6_addresses: list[str]
     first_seen: datetime
     last_seen: datetime

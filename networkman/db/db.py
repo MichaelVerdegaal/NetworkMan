@@ -39,8 +39,15 @@ def _set_sqlite_pragmas(
 
 
 def init_db() -> None:
-    """Create mapped tables that do not already exist."""
+    """Create mapped tables and indexes that do not already exist.
+
+    ``create_all`` creates an index only together with its table, so indexes added
+    to an existing table are created one by one.
+    """
     Base.metadata.create_all(engine)
+    for table in Base.metadata.sorted_tables:
+        for index in table.indexes:
+            index.create(engine, checkfirst=True)
 
 
 def get_session() -> Generator[Session]:

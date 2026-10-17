@@ -11,10 +11,22 @@ const pageTitle = "Flows";
 const columns: Column[] = [
 	{ key: "src_ip", label: "Src IP", widthCh: 16 },
 	{ key: "src_port", label: "Src port", widthCh: 11, title: "Source port" },
-	{ key: "src_mac", label: "Src MAC", widthCh: 19, linkKey: "src_device_mac" },
+	{
+		key: "src_mac",
+		label: "Src MAC",
+		widthCh: 19,
+		linkKey: "src_device_mac",
+		linkHref: "/devices?mac=",
+	},
 	{ key: "dst_ip", label: "Dst IP", widthCh: 16 },
 	{ key: "dst_port", label: "Dst port", widthCh: 11, title: "Destination port" },
-	{ key: "dst_mac", label: "Dst MAC", widthCh: 19, linkKey: "dst_device_mac" },
+	{
+		key: "dst_mac",
+		label: "Dst MAC",
+		widthCh: 19,
+		linkKey: "dst_device_mac",
+		linkHref: "/devices?mac=",
+	},
 	{ key: "protocol", label: "Protocol", widthCh: 11 },
 	{
 		key: "first_seen",
@@ -32,19 +44,29 @@ const columns: Column[] = [
 	},
 ];
 
-// The form sends calendar days; the API wants an inclusive start and exclusive end in UTC.
+// The form sends calendar days in the server's time zone, the same zone Table.astro
+// displays timestamps in. The API wants an inclusive start and exclusive end in UTC.
+// A date-time string without an offset parses as local time.
 const start = Astro.url.searchParams.get("start");
 const end = Astro.url.searchParams.get("end");
-const query: Record<string, string> = {};
-if (start) query.start = `${start}T00:00:00Z`;
+const mac = Astro.url.searchParams.get("mac") ?? "";
+const query: Record<string, string> = { mac };
+if (start) query.start = new Date(`${start}T00:00:00`).toISOString();
 if (end) {
-	const endExclusive = new Date(`${end}T00:00:00Z`);
-	endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+	const endExclusive = new Date(`${end}T00:00:00`);
+	endExclusive.setDate(endExclusive.getDate() + 1);
 	query.end = endExclusive.toISOString();
 }
 ---
 
 <BaseLayout pageTitle={pageTitle}>
+	{
+		mac && (
+			<p>
+				Flows of device {mac}. <a href="/flows">Show all flows</a>
+			</p>
+		)
+	}
 	<Table
 		server:defer
 		endpoint="/flows"
@@ -54,6 +76,7 @@ if (end) {
 		query={query}
 	>
 		<form method="get" class="flows-date-filter" slot="filter">
+			{mac && <input type="hidden" name="mac" value={mac} />}
 			<DateRangeInput id="date-range-input" />
 			<Button buttonText="Select" type="submit" />
 		</form>
