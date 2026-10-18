@@ -11,6 +11,7 @@ from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from networkman.backend.capture import (
+    CAPTURE_AVAILABLE,
     CaptureManager,
     CaptureStatus,
     InterfaceInfo,
@@ -103,6 +104,7 @@ def _read_capture_events(
             select(CaptureRun).order_by(CaptureRun.id.desc()).limit(1)
         )
         status: CaptureStatus = {
+            "available": CAPTURE_AVAILABLE,
             "running": capture_manager.is_running(),
             "run": (
                 CaptureRunSchema.model_validate(capture_run)

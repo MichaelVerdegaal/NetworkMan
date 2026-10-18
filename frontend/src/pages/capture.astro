@@ -19,6 +19,7 @@ interface CaptureRun {
 }
 
 interface CaptureStatus {
+	available: boolean;
 	running: boolean;
 	run: CaptureRun | null;
 }
@@ -44,7 +45,7 @@ const fallbackEnd = new Date();
 fallbackEnd.setUTCSeconds(0, 0);
 const [interfaceData, captureStatus, activity] = await Promise.all([
 	fetchApi<{ interfaces: InterfaceInfo[] }>("/interfaces", { interfaces: [] }),
-	fetchApi<CaptureStatus>("/capture/status", { running: false, run: null }),
+	fetchApi<CaptureStatus>("/capture/status", { available: true, running: false, run: null }),
 	fetchApi<ActivityData>("/flows/activity?minutes=60", {
 		end: fallbackEnd.toISOString(),
 		counts: Array.from({ length: 60 }, () => 0),

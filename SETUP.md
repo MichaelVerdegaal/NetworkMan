@@ -30,12 +30,12 @@ General instructions are not available yet, and will come later.
 - [ruff](https://github.com/astral-sh/ruff) (`uv tool install ruff`)
 - [prek](https://github.com/j178/prek) (`uv tool install prek`)
 - [lychee](https://github.com/lycheeverse/lychee) (`uv tool install lychee`)
-- Linux PC (For NFStream capture)
+- Linux PC (For NFStream capture). On other machines the backend and frontend still run, with live capture disabled.
 
 ### Installation
 
 1. Clone the repository
-2. `uv sync`
+2. `uv sync` (use `uv sync --no-group capture` to skip NFStream)
 3. `prek install` to install the prek hooks.
 
 ### Do a first capture

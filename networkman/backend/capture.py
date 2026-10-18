@@ -8,14 +8,24 @@ from typing import TypedDict
 
 import ifaddr
 from fastapi import HTTPException
+from loguru import logger
 from sqlalchemy import select
 
 from networkman.capture.ingest import finish_run
-from networkman.capture.worker import run_capture
 from networkman.db import SessionFactory
 from networkman.db.models import CaptureRun
 
 from .schemas import CaptureRunSchema
+
+# NFStream raises ImportError when it is not installed, and also when its native
+# engine cannot load libpcap/Npcap (on Windows: "DLL load failed").
+try:
+    from networkman.capture.worker import run_capture
+except ImportError as exc:
+    CAPTURE_AVAILABLE: bool = False
+    logger.warning(f"Live capture disabled, NFStream could not be loaded: {exc}")
+else:
+    CAPTURE_AVAILABLE = True
 
 CAPTURE_SETTINGS: dict[str, int] = {
     "n_dissections": 20,
@@ -28,6 +38,7 @@ CAPTURE_SETTINGS: dict[str, int] = {
 
 
 class CaptureStatus(TypedDict):
+    available: bool
     running: bool
     run: CaptureRunSchema | None
 
@@ -70,7 +81,11 @@ class CaptureManager:
             run_schema = (
                 CaptureRunSchema.model_validate(run) if run is not None else None
             )
-        return {"running": self.is_running(), "run": run_schema}
+        return {
+            "available": CAPTURE_AVAILABLE,
+            "running": self.is_running(),
+            "run": run_schema,
+        }
 
     async def status(self) -> CaptureStatus:
         """Return the latest capture run without blocking the event loop on SQLite."""
@@ -87,8 +102,14 @@ class CaptureManager:
             The current capture status.
 
         Raises:
-            HTTPException: If the interface is not configured.
+            HTTPException: If NFStream is unavailable or the interface is not
+                configured.
         """
+        if not CAPTURE_AVAILABLE:
+            raise HTTPException(
+                status_code=503,
+                detail="Live capture is unavailable: NFStream could not be loaded",
+            )
         async with self._lock:
             if self.is_running():
                 return self.status_snapshot()
@@ -190,7 +211,9 @@ class CaptureManager:
             run_processes = [(run.id, run.pid) for run in stale_runs]
 
         for run_id, pid in run_processes:
-            if pid is not None:
+            # Without NFStream this machine never started the worker, and
+            # os.killpg does not exist on Windows.
+            if pid is not None and CAPTURE_AVAILABLE:
                 try:
                     os.killpg(pid, signal.SIGINT)
                 except ProcessLookupError:

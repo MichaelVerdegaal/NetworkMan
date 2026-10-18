@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, ip_address
+from typing import TYPE_CHECKING
 
-from nfstream.flow import NFlow
 from sqlalchemy import Table, func, insert, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -9,6 +9,10 @@ from sqlalchemy.orm import Session
 from networkman.config import LAN_NETWORKS
 from networkman.constants import PROTOCOL_NAMES, FlowApplicationConfidence
 from networkman.db.models import Address, CaptureRun, Device, DeviceAddress, Flow
+
+if TYPE_CHECKING:
+    # Type-only, so the backend can import finish_run without NFStream installed.
+    from nfstream.flow import NFlow
 
 
 def is_lan_address(address: IPv4Address | IPv6Address) -> bool:

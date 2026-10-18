@@ -8,11 +8,18 @@ dependencies = [
     "ifaddr>=0.2.0",
     "jupyter>=1.1.1",
     "loguru>=0.7.3",
-    "nfstream>=6.6.0",
     "polars>=1.44.2",
     "fastapi[standard]>=0.141.1",
     "sqlalchemy>=2.0.0,<3",
 ]
+
+[dependency-groups]
+# Live capture. Installed by default; skip it with `uv sync --no-group capture`
+# on machines where NFStream cannot load (e.g. Windows without Npcap).
+capture = ["nfstream>=6.6.0"]
+
+[tool.uv]
+default-groups = ["capture"]
 
 [tool.ruff]
 line-length = 88
