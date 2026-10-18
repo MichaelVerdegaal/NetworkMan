@@ -42,9 +42,16 @@ def run_capture(run_id: int, interface: str) -> None:
     except Exception as exc:  # noqa: BLE001 - Persist unexpected worker failures.
         status, error = "error", repr(exc)
     finally:
+        # Separate transactions: when the batch itself cannot be written, the run
+        # must still be finished with the error.
+        if batch:
+            try:
+                with SessionFactory.begin() as session:
+                    write_batch(session, run_id, batch)
+            except Exception as exc:  # noqa: BLE001 - Keep the first error.
+                if error is None:
+                    status, error = "error", repr(exc)
         with SessionFactory.begin() as session:
-            if batch:
-                write_batch(session, run_id, batch)
             finish_run(session, run_id, status, error)
 
 

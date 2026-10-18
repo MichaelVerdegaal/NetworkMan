@@ -2,12 +2,18 @@ from enum import Enum
 
 
 class FlowApplicationConfidence(Enum):
+    """nDPI ``ndpi_confidence_t`` values, as bundled with NFStream 6.6.0."""
+
     UNKNOWN = 0
     L4_PORTS = 1
+    NBPF = 2
     PARTIAL_INCOMPLETE_DPI_INFORMATION = 3
     LRU_CACHE_WITH_PARTIAL_INCOMPLETE_DPI_INFORMATION = 4
     SOME_LRU_CACHE = 5
     DEEP_PACKET_NSPECTION = 6
+    MATCH_BY_IP = 7
+    DPI_AGGRESSIVE = 8
+    CUSTOM_RULE = 9
 
 
 class FlowTunnelID(Enum):

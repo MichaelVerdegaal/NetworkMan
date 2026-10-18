@@ -2,14 +2,17 @@ import unittest
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from nfstream import NFStreamer
 from nfstream.flow import NFlow
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
-from networkman.capture.ingest import finish_run, write_batch
+from networkman.capture import worker
+from networkman.capture.ingest import confidence_name, finish_run, write_batch
 from networkman.db.models import Base, CaptureRun, Flow
 
 
@@ -105,6 +108,37 @@ class WriteBatchTests(unittest.TestCase):
             self.assertIsNotNone(saved_run.stopped_at)
             assert saved_run.stopped_at is not None
             self.assertGreaterEqual(saved_run.stopped_at, started_at)
+
+    def test_confidence_name_keeps_unknown_values(self) -> None:
+        self.assertEqual(confidence_name(7), "MATCH_BY_IP")
+        self.assertEqual(confidence_name(42), "42")
+
+    def test_run_capture_finishes_run_when_batch_write_fails(self) -> None:
+        with Session(self.engine) as session:
+            capture_run = CaptureRun(
+                interface="test0",
+                status="running",
+                started_at=datetime.now(UTC),
+                settings="{}",
+            )
+            session.add(capture_run)
+            session.commit()
+            run_id = capture_run.id
+
+        # A flow without NFStream attributes makes write_batch raise.
+        with (
+            patch.object(worker, "SessionFactory", sessionmaker(bind=self.engine)),
+            patch.object(worker, "init_streamer", return_value=[SimpleNamespace()]),
+            patch.object(worker.os, "setsid"),
+        ):
+            worker.run_capture(run_id, "test0")
+
+        with Session(self.engine) as session:
+            saved_run = session.get(CaptureRun, run_id)
+            assert saved_run is not None
+            self.assertEqual(saved_run.status, "error")
+            self.assertIn("AttributeError", saved_run.error or "")
+            self.assertIsNotNone(saved_run.stopped_at)
 
 
 if __name__ == "__main__":
