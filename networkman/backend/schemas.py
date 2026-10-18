@@ -8,6 +8,10 @@ class FlowSchema(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+    id: int
+    capture_run_id: int
+    nfstream_id: int
+    recorded_at: datetime
     src_ip: str
     src_port: int
     src_mac: str
@@ -17,10 +21,43 @@ class FlowSchema(BaseModel):
     protocol: str
     first_seen: datetime
     last_seen: datetime
+    ip_version: int
+    bidirectional_duration_ms: int
+    bidirectional_packets: int
+    bidirectional_bytes: int
+    src2dst_packets: int
+    src2dst_bytes: int
+    dst2src_packets: int
+    dst2src_bytes: int
+    application_name: str | None = None
+    application_category_name: str | None = None
+    application_is_guessed: bool
+    application_confidence: str
+    requested_server_name: str | None = None
+    client_fingerprint: str | None = None
+    server_fingerprint: str | None = None
+    user_agent: str | None = None
+    content_type: str | None = None
+    system_process_name: str | None = None
+    system_process_pid: int | None = None
     src_device_mac: str | None = None
     dst_device_mac: str | None = None
     src_device_name: str | None = None
     dst_device_name: str | None = None
+
+
+class CaptureRunSchema(BaseModel):
+    """Public capture-run details, excluding process and streamer settings."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    interface: str
+    status: str
+    error: str | None = None
+    started_at: datetime
+    stopped_at: datetime | None = None
+    flow_count: int
 
 
 class DeviceSchema(BaseModel):

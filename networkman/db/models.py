@@ -2,7 +2,7 @@ import ipaddress
 from datetime import UTC, datetime
 from typing import final, override
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import DateTime, TypeDecorator
@@ -132,24 +132,64 @@ class DeviceAddress(Base):
 
 
 @final
+class CaptureRun(Base):
+    """A single capture from a network interface."""
+
+    __tablename__: str = "capture_runs"
+    __table_args__: tuple[CheckConstraint, ...] = (
+        CheckConstraint("status IN ('running', 'stopped', 'interrupted', 'error')"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    interface: Mapped[str] = mapped_column()
+    pid: Mapped[int | None] = mapped_column()
+    status: Mapped[str] = mapped_column(String)
+    error: Mapped[str | None] = mapped_column()
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    stopped_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    flow_count: Mapped[int] = mapped_column(default=0)
+    settings: Mapped[str] = mapped_column()
+
+
+@final
 class Flow(Base):
     """Database record for a captured network flow."""
 
     __tablename__: str = "flows"
-
-    src_ip: Mapped[str] = mapped_column(
-        ForeignKey("addresses.ip_address"), primary_key=True
+    __table_args__: tuple[UniqueConstraint, ...] = (
+        UniqueConstraint("capture_run_id", "nfstream_id"),
     )
-    src_port: Mapped[int] = mapped_column(primary_key=True)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    capture_run_id: Mapped[int] = mapped_column(ForeignKey("capture_runs.id"))
+    nfstream_id: Mapped[int] = mapped_column()
+    recorded_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    src_ip: Mapped[str] = mapped_column(ForeignKey("addresses.ip_address"))
+    src_port: Mapped[int] = mapped_column()
     # Raw observation: the MAC names a device only when the IP is on the LAN.
     src_mac: Mapped[str] = mapped_column()
-    dst_ip: Mapped[str] = mapped_column(
-        ForeignKey("addresses.ip_address"), primary_key=True
-    )
-    dst_port: Mapped[int] = mapped_column(primary_key=True)
+    dst_ip: Mapped[str] = mapped_column(ForeignKey("addresses.ip_address"))
+    dst_port: Mapped[int] = mapped_column()
     dst_mac: Mapped[str] = mapped_column()
     protocol: Mapped[str] = mapped_column()
-    first_seen: Mapped[datetime] = mapped_column(
-        UTCDateTime(), primary_key=True, index=True
-    )
-    last_seen: Mapped[datetime] = mapped_column(UTCDateTime(), primary_key=True)
+    first_seen: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    last_seen: Mapped[datetime] = mapped_column(UTCDateTime())
+    ip_version: Mapped[int] = mapped_column()
+    bidirectional_duration_ms: Mapped[int] = mapped_column()
+    bidirectional_packets: Mapped[int] = mapped_column()
+    bidirectional_bytes: Mapped[int] = mapped_column()
+    src2dst_packets: Mapped[int] = mapped_column()
+    src2dst_bytes: Mapped[int] = mapped_column()
+    dst2src_packets: Mapped[int] = mapped_column()
+    dst2src_bytes: Mapped[int] = mapped_column()
+    application_name: Mapped[str | None] = mapped_column()
+    application_category_name: Mapped[str | None] = mapped_column()
+    application_is_guessed: Mapped[bool] = mapped_column()
+    application_confidence: Mapped[str] = mapped_column()
+    requested_server_name: Mapped[str | None] = mapped_column()
+    client_fingerprint: Mapped[str | None] = mapped_column()
+    server_fingerprint: Mapped[str | None] = mapped_column()
+    user_agent: Mapped[str | None] = mapped_column()
+    content_type: Mapped[str | None] = mapped_column()
+    system_process_name: Mapped[str | None] = mapped_column()
+    system_process_pid: Mapped[int | None] = mapped_column()

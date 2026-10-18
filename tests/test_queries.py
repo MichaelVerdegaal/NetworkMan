@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from networkman.db.models import Address, Base, Device, DeviceAddress, Flow
+from networkman.db.models import Address, Base, CaptureRun, Device, DeviceAddress, Flow
 from networkman.db.queries import query_get_flows
 
 
@@ -20,6 +20,14 @@ class QueryGetFlowsTests(unittest.TestCase):
         self.session = Session(self.engine)
         self.start = datetime(2026, 1, 1, tzinfo=UTC)
         self.end = self.start + timedelta(days=1)
+        self.capture_run: CaptureRun = CaptureRun(
+            interface="test0",
+            status="stopped",
+            started_at=self.start,
+            settings="{}",
+        )
+        self.session.add(self.capture_run)
+        self.session.flush()
 
         self.session.add_all(
             [
@@ -47,6 +55,7 @@ class QueryGetFlowsTests(unittest.TestCase):
                     self.start + timedelta(minutes=10),
                     src_mac="aa",
                     dst_mac="aa",
+                    nfstream_id=0,
                 ),
                 self._flow(
                     "203.0.113.5",
@@ -54,6 +63,7 @@ class QueryGetFlowsTests(unittest.TestCase):
                     self.start + timedelta(minutes=20),
                     src_mac="aa",
                     dst_mac="bb",
+                    nfstream_id=1,
                 ),
                 self._flow(
                     "203.0.113.5",
@@ -61,6 +71,7 @@ class QueryGetFlowsTests(unittest.TestCase):
                     self.start + timedelta(minutes=30),
                     src_mac="aa",
                     dst_mac="bb",
+                    nfstream_id=2,
                 ),
             ]
         )
@@ -136,8 +147,12 @@ class QueryGetFlowsTests(unittest.TestCase):
         first_seen: datetime,
         src_mac: str,
         dst_mac: str,
+        nfstream_id: int,
     ) -> Flow:
         return Flow(
+            capture_run_id=self.capture_run.id,
+            nfstream_id=nfstream_id,
+            recorded_at=first_seen,
             src_ip=src_ip,
             src_port=5000,
             src_mac=src_mac,
@@ -147,6 +162,25 @@ class QueryGetFlowsTests(unittest.TestCase):
             protocol="TCP",
             first_seen=first_seen,
             last_seen=first_seen + timedelta(seconds=30),
+            ip_version=4,
+            bidirectional_duration_ms=30_000,
+            bidirectional_packets=2,
+            bidirectional_bytes=120,
+            src2dst_packets=1,
+            src2dst_bytes=60,
+            dst2src_packets=1,
+            dst2src_bytes=60,
+            application_name="Unknown",
+            application_category_name="Unknown",
+            application_is_guessed=False,
+            application_confidence="UNKNOWN",
+            requested_server_name=None,
+            client_fingerprint=None,
+            server_fingerprint=None,
+            user_agent=None,
+            content_type=None,
+            system_process_name=None,
+            system_process_pid=None,
         )
 
 
