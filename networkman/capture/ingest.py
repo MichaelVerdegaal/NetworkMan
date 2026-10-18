@@ -86,6 +86,17 @@ def upsert_seen(session: Session, table: Table, rows: list[dict[str, object]]) -
     )
 
 
+def confidence_name(confidence: int) -> str:
+    """Return the stored name for an nDPI confidence value.
+
+    A value from a newer nDPI is stored as its number, so it cannot stop a capture.
+    """
+    try:
+        return FlowApplicationConfidence(confidence).name
+    except ValueError:
+        return str(confidence)
+
+
 def write_batch(session: Session, run_id: int, flows: list[NFlow]) -> None:
     """Write one batch of expired flows, with their addresses and devices.
 
@@ -154,9 +165,7 @@ def write_batch(session: Session, run_id: int, flows: list[NFlow]) -> None:
                 "application_name": flow.application_name,
                 "application_category_name": flow.application_category_name,
                 "application_is_guessed": bool(flow.application_is_guessed),
-                "application_confidence": FlowApplicationConfidence(
-                    flow.application_confidence
-                ).name,
+                "application_confidence": confidence_name(flow.application_confidence),
                 "requested_server_name": flow.requested_server_name,
                 "client_fingerprint": flow.client_fingerprint,
                 "server_fingerprint": flow.server_fingerprint,

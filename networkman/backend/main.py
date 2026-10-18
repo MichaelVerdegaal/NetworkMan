@@ -120,7 +120,7 @@ async def _capture_event_stream(
     capture_manager: CaptureManager,
 ) -> AsyncGenerator[ServerSentEvent]:
     """Yield flow events and status changes while the client stays connected."""
-    previous_status: tuple[bool, int | None, str | None] | None = None
+    previous_status: tuple[bool, int | None, str | None, int | None] | None = None
     while True:
         flows, status = await asyncio.to_thread(
             _read_capture_events,
@@ -128,10 +128,12 @@ async def _capture_event_stream(
             capture_manager,
         )
         run = status["run"]
+        # The flow count is part of the key so the status line's count stays live.
         status_key = (
             status["running"],
             run.id if run is not None else None,
             run.status if run is not None else None,
+            run.flow_count if run is not None else None,
         )
         if status_key != previous_status:
             yield ServerSentEvent(event="status", data=status)

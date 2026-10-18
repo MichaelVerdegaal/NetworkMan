@@ -9,6 +9,7 @@ interface InterfaceInfo {
 interface CaptureRun {
 	interface: string;
 	status: string;
+	error: string | null;
 	started_at: string;
 	flow_count: number;
 }
@@ -30,15 +31,24 @@ const UNAVAILABLE_TEXT = "Live capture is unavailable: the backend could not loa
 const defaultInterface =
 	interfaces.find((item) => item.name === "enp34s0")?.name ?? interfaces[0]?.name ?? "";
 
-function statusText(captureStatus: CaptureStatus): string {
+function stateText(captureStatus: CaptureStatus): string {
+	const run = captureStatus.run;
 	if (!captureStatus.available) return UNAVAILABLE_TEXT;
-	if (!captureStatus.running || !captureStatus.run) return "Stopped";
+	if (!captureStatus.running && run?.status === "error") {
+		return `Capture failed: ${run.error ?? "unknown error"}`;
+	}
+	if (!captureStatus.running || !run) return "Stopped";
 	const startedAt = new Intl.DateTimeFormat(undefined, {
 		hour: "2-digit",
 		minute: "2-digit",
 		hourCycle: "h23",
-	}).format(new Date(captureStatus.run.started_at));
-	return `Capturing on ${captureStatus.run.interface} since ${startedAt}, ${captureStatus.run.flow_count.toLocaleString()} flows`;
+	}).format(new Date(run.started_at));
+	return `Capturing on ${run.interface} since ${startedAt}`;
+}
+
+function countText(captureStatus: CaptureStatus): string {
+	if (!captureStatus.running || !captureStatus.run) return "";
+	return `, ${captureStatus.run.flow_count.toLocaleString()} flows`;
 }
 ---
 
@@ -74,7 +84,10 @@ function statusText(captureStatus: CaptureStatus): string {
 
 	<div class="capture-control__status">
 		<AsciiSpinner active={status.running} />
-		<p role="status" data-capture-status>{statusText(status)}</p>
+		<!-- The count changes every second, so it sits outside the live region. -->
+		<p>
+			<span role="status" data-capture-status>{stateText(status)}</span><span data-capture-count>{countText(status)}</span>
+		</p>
 	</div>
 
 	<slot />
@@ -84,6 +97,7 @@ function statusText(captureStatus: CaptureStatus): string {
 	interface CaptureRun {
 		interface: string;
 		status: string;
+		error: string | null;
 		started_at: string;
 		flow_count: number;
 	}
@@ -114,21 +128,31 @@ function statusText(captureStatus: CaptureStatus): string {
 
 	const UNAVAILABLE_TEXT = "Live capture is unavailable: the backend could not load NFStream";
 
-	function formatStatus(status: CaptureStatus): string {
+	function formatState(status: CaptureStatus): string {
+		const run = status.run;
 		if (!status.available) return UNAVAILABLE_TEXT;
-		if (!status.running || !status.run) return "Stopped";
+		if (!status.running && run?.status === "error") {
+			return `Capture failed: ${run.error ?? "unknown error"}`;
+		}
+		if (!status.running || !run) return "Stopped";
 		const startedAt = new Intl.DateTimeFormat(undefined, {
 			hour: "2-digit",
 			minute: "2-digit",
 			hourCycle: "h23",
-		}).format(new Date(status.run.started_at));
-		return `Capturing on ${status.run.interface} since ${startedAt}, ${status.run.flow_count.toLocaleString()} flows`;
+		}).format(new Date(run.started_at));
+		return `Capturing on ${run.interface} since ${startedAt}`;
+	}
+
+	function formatCount(status: CaptureStatus): string {
+		if (!status.running || !status.run) return "";
+		return `, ${status.run.flow_count.toLocaleString()} flows`;
 	}
 
 	class CaptureControl extends HTMLElement {
 		private interfaceSelect: HTMLSelectElement | null = null;
 		private toggleButton: HTMLButtonElement | null = null;
 		private statusElement: HTMLElement | null = null;
+		private countElement: HTMLElement | null = null;
 		private spinner: HTMLElement | null = null;
 		private flowList: HTMLOListElement | null = null;
 		private sparkline: FlowSparklineElement | null = null;
@@ -155,6 +179,7 @@ function statusText(captureStatus: CaptureStatus): string {
 			this.interfaceSelect = this.querySelector("[data-interface-select]");
 			this.toggleButton = this.querySelector("[data-capture-toggle]");
 			this.statusElement = this.querySelector("[data-capture-status]");
+			this.countElement = this.querySelector("[data-capture-count]");
 			this.spinner = this.querySelector("ascii-spinner");
 			this.flowList = this.querySelector("[data-flow-list]");
 			this.sparkline = this.querySelector("flow-sparkline");
@@ -213,7 +238,12 @@ function statusText(captureStatus: CaptureStatus): string {
 		private renderStatus(status: CaptureStatus): void {
 			this.available = status.available;
 			this.running = status.running;
-			if (this.statusElement) this.statusElement.textContent = formatStatus(status);
+			// Rewriting identical text can make screen readers announce it again.
+			const state = formatState(status);
+			if (this.statusElement && this.statusElement.textContent !== state) {
+				this.statusElement.textContent = state;
+			}
+			if (this.countElement) this.countElement.textContent = formatCount(status);
 			this.spinner?.toggleAttribute("active", this.running);
 			this.updateControls();
 		}
