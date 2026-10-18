@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import AwareDatetime
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from networkman.backend.capture import (
@@ -145,7 +145,9 @@ async def _capture_event_stream(
 @app.get("/capture/events", response_class=EventSourceResponse)
 async def capture_events(request: Request) -> AsyncGenerator[ServerSentEvent]:
     """Stream recent flows and capture status changes over server-sent events."""
-    last_event_id = request.headers.get("Last-Event-ID")
+    last_event_id = request.headers.get("Last-Event-ID") or request.query_params.get(
+        "lastEventId"
+    )
     if last_event_id:
         try:
             last_id = int(last_event_id)
@@ -166,26 +168,38 @@ async def capture_events(request: Request) -> AsyncGenerator[ServerSentEvent]:
 def get_flows_activity(
     session: Annotated[Session, Depends(get_session)],
     minutes: Annotated[int, Query(gt=0)] = 60,
-) -> dict[str, datetime | list[int]]:
+) -> dict[str, datetime | list[int] | int]:
     """Return recorded flow counts per minute, including the current minute."""
     end: datetime = datetime.now(UTC).replace(second=0, microsecond=0)
     start: datetime = end - timedelta(minutes=minutes - 1)
     end_exclusive: datetime = end + timedelta(minutes=1)
-    minute_bucket = func.strftime("%Y-%m-%d %H:%M", Flow.recorded_at)
-    rows = session.execute(
-        select(minute_bucket, func.count(Flow.id))
+    minute_bucket = func.strftime("%Y-%m-%d %H:%M", Flow.recorded_at).label("minute")
+    activity = (
+        select(minute_bucket, func.count(Flow.id).label("flow_count"))
         .where(Flow.recorded_at >= start, Flow.recorded_at < end_exclusive)
         .group_by(minute_bucket)
+        .cte("activity")
+    )
+    latest_flow = select(func.coalesce(func.max(Flow.id), 0).label("last_id")).cte(
+        "latest_flow"
+    )
+    rows = session.execute(
+        select(
+            activity.c.minute, activity.c.flow_count, latest_flow.c.last_id
+        ).select_from(latest_flow.outerjoin(activity, true()))
     ).all()
 
     counts: list[int] = [0] * minutes
-    for bucket, count in rows:
+    last_id: int = int(rows[0].last_id) if rows else 0
+    for bucket, count, _ in rows:
+        if bucket is None:
+            continue
         bucket_start = datetime.strptime(bucket, "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
         index = int((bucket_start - start).total_seconds() // 60)
         if 0 <= index < minutes:
-            counts[index] = count
+            counts[index] = int(count)
 
-    return {"end": end, "counts": counts}
+    return {"end": end, "counts": counts, "last_id": last_id}
 
 
 @app.get("/flows")

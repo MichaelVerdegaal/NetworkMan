@@ -26,6 +26,7 @@ interface CaptureStatus {
 interface ActivityData {
 	end: string;
 	counts: number[];
+	last_id: number;
 }
 
 async function fetchApi<T>(path: string, fallback: T): Promise<T> {
@@ -47,12 +48,17 @@ const [interfaceData, captureStatus, activity] = await Promise.all([
 	fetchApi<ActivityData>("/flows/activity?minutes=60", {
 		end: fallbackEnd.toISOString(),
 		counts: Array.from({ length: 60 }, () => 0),
+		last_id: 0,
 	}),
 ]);
 ---
 
 <BaseLayout pageTitle="Capture">
-	<CaptureControl interfaces={interfaceData.interfaces} status={captureStatus}>
+	<CaptureControl
+		interfaces={interfaceData.interfaces}
+		status={captureStatus}
+		initialFlowId={activity.last_id}
+	>
 		<section class="capture-section">
 			<h2>Flow activity</h2>
 			<FlowSparkline end={activity.end} counts={activity.counts} />

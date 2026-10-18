@@ -4,7 +4,9 @@ import { BACKEND_URL } from "../../../backend";
 export const prerender = false;
 
 export const GET: APIRoute = async ({ request }) => {
-	const lastEventId = request.headers.get("Last-Event-ID");
+	const requestUrl = new URL(request.url);
+	const lastEventId =
+		request.headers.get("Last-Event-ID") || requestUrl.searchParams.get("lastEventId");
 	const headers = lastEventId ? { "Last-Event-ID": lastEventId } : undefined;
 	const upstream = await fetch(`${BACKEND_URL}/capture/events`, {
 		signal: request.signal,

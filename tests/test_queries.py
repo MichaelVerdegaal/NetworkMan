@@ -5,6 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from networkman.backend.main import get_flows_activity
 from networkman.db.models import Address, Base, CaptureRun, Device, DeviceAddress, Flow
 from networkman.db.queries import query_get_flows
 
@@ -112,6 +113,29 @@ class QueryGetFlowsTests(unittest.TestCase):
 
         self.assertEqual(len(flows), 1)
         self.assertEqual(flows[0][0].dst_ip, "192.168.1.20")
+
+    def test_flows_activity_returns_watermark_for_empty_window(self) -> None:
+        activity = get_flows_activity(self.session, minutes=1)
+
+        self.assertEqual(activity["counts"], [0])
+        self.assertEqual(activity["last_id"], 3)
+
+    def test_flows_activity_counts_recent_flow_and_returns_watermark(self) -> None:
+        recent_flow = self._flow(
+            "192.168.1.10",
+            "203.0.113.5",
+            datetime.now(UTC),
+            src_mac="aa",
+            dst_mac="aa",
+            nfstream_id=3,
+        )
+        self.session.add(recent_flow)
+        self.session.commit()
+
+        activity = get_flows_activity(self.session, minutes=1)
+
+        self.assertEqual(activity["counts"], [1])
+        self.assertEqual(activity["last_id"], 4)
 
     def test_unassociated_lan_and_remote_mac_values_do_not_match(self) -> None:
         aa_flows = query_get_flows(self.session, mac="aa")

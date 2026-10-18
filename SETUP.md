@@ -40,12 +40,10 @@ General instructions are not available yet, and will come later.
 
 ### Do a first capture
 
-1. Active the virtual environment
-2. Edit `SOURCE` in `networkman/main.py`. You can either set a .pcap file, or a network interface.
-3. `uv run networkman.main.py`. Network interface capture requires elevated permissions, .pcap file does not.
-4. Stop live capture with `Ctrl+C`SOURCE
+1. Start a capture on an interface with `sudo .venv/bin/python -m networkman.capture.worker enp34s0`, replacing `enp34s0` with the interface name.
+2. Stop the capture with `Ctrl+C`.
 
 ### Run backend server
 
-1. Active the virtual environment
-2. `uv run fastapi dev`
+1. Run `sudo .venv/bin/fastapi dev` to start the backend as root.
+2. The database in `output/` will be owned by root. Keep running the backend this way, or change ownership of the files in `output/` after it stops.

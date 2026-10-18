@@ -21,9 +21,10 @@ interface CaptureStatus {
 interface Props {
 	interfaces: InterfaceInfo[];
 	status: CaptureStatus;
+	initialFlowId: number;
 }
 
-const { interfaces, status } = Astro.props;
+const { interfaces, status, initialFlowId } = Astro.props;
 const defaultInterface =
 	interfaces.find((item) => item.name === "enp34s0")?.name ?? interfaces[0]?.name ?? "";
 
@@ -38,7 +39,10 @@ function statusText(captureStatus: CaptureStatus): string {
 }
 ---
 
-<capture-control data-running={status.running ? "true" : "false"}>
+<capture-control
+	data-running={status.running ? "true" : "false"}
+	data-initial-flow-id={initialFlowId}
+>
 	<div class="capture-control__toolbar">
 		<label for="capture-interface">Network interface</label>
 		<select
@@ -123,6 +127,8 @@ function statusText(captureStatus: CaptureStatus): string {
 		private eventSource: EventSource | null = null;
 		private running = false;
 		private requestPending = false;
+		private initialFlowId = 0;
+		private lastFlowId = 0;
 
 		private readonly onToggle = (): void => {
 			void this.toggleCapture();
@@ -144,6 +150,9 @@ function statusText(captureStatus: CaptureStatus): string {
 			this.flowList = this.querySelector("[data-flow-list]");
 			this.sparkline = this.querySelector("flow-sparkline");
 			this.running = this.dataset.running === "true";
+			const initialFlowId = Number(this.dataset.initialFlowId);
+			this.initialFlowId = Number.isSafeInteger(initialFlowId) ? initialFlowId : 0;
+			this.lastFlowId = Math.max(0, this.initialFlowId - 20);
 
 			this.toggleButton?.addEventListener("click", this.onToggle);
 			document.addEventListener("visibilitychange", this.onVisibilityChange);
@@ -211,7 +220,9 @@ function statusText(captureStatus: CaptureStatus): string {
 
 		private openEventSource(): void {
 			if (this.eventSource || document.hidden) return;
-			const eventSource = new EventSource("/api/capture/events");
+			const eventUrl = new URL("/api/capture/events", window.location.origin);
+			eventUrl.searchParams.set("lastEventId", String(this.lastFlowId));
+			const eventSource = new EventSource(eventUrl.toString());
 			eventSource.addEventListener("status", (event: Event) => {
 				try {
 					this.renderStatus(JSON.parse((event as MessageEvent<string>).data) as CaptureStatus);
@@ -221,7 +232,14 @@ function statusText(captureStatus: CaptureStatus): string {
 			});
 			eventSource.addEventListener("flow", (event: Event) => {
 				try {
-					this.addFlow(JSON.parse((event as MessageEvent<string>).data) as CapturedFlow);
+					const message = event as MessageEvent<string>;
+					const flow = JSON.parse(message.data) as CapturedFlow;
+					const eventId = Number(message.lastEventId);
+					this.lastFlowId = Math.max(
+						this.lastFlowId,
+						Number.isSafeInteger(eventId) ? eventId : flow.id,
+					);
+					this.addFlow(flow, flow.id > this.initialFlowId);
 				} catch {
 					return;
 				}
@@ -234,7 +252,7 @@ function statusText(captureStatus: CaptureStatus): string {
 			this.eventSource = null;
 		}
 
-		private addFlow(flow: CapturedFlow): void {
+		private addFlow(flow: CapturedFlow, updateSparkline: boolean): void {
 			if (!this.flowList || !Number.isInteger(flow.id)) return;
 			const flowId = String(flow.id);
 			const alreadyListed = Array.from(this.flowList.children).some(
@@ -268,7 +286,7 @@ function statusText(captureStatus: CaptureStatus): string {
 			].join(" · ");
 			this.flowList.prepend(item);
 			while (this.flowList.children.length > 20) this.flowList.lastElementChild?.remove();
-			this.sparkline?.add(flow.recorded_at);
+			if (updateSparkline) this.sparkline?.add(flow.recorded_at);
 		}
 	}
 
