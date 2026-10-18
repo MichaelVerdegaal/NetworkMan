@@ -28,7 +28,7 @@ class WriteBatchTests(unittest.TestCase):
         self.temp_dir.cleanup()
 
     def test_writes_fixture_flows_and_layer7_fields(self) -> None:
-        capture_path = Path(__file__).parent.parent / "output" / "capture.pcap"
+        capture_path = Path(__file__).parent / "data" / "capture.pcap"
         flows: list[NFlow] = list(
             NFStreamer(
                 source=capture_path.as_posix(),
