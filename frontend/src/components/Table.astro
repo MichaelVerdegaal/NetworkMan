@@ -1,4 +1,5 @@
 ---
+import { BACKEND_URL } from "../backend";
 import {
 	DataTable,
 	DataTableHeader,
@@ -64,7 +65,7 @@ function formatCell(value: unknown, format: Column["format"]): string {
 let rows: Record<string, unknown>[] = [];
 
 try {
-	const apiUrl = new URL(endpoint, "http://127.0.0.1:8000");
+	const apiUrl = new URL(endpoint, BACKEND_URL);
 	for (const [name, value] of Object.entries(query)) {
 		if (value) apiUrl.searchParams.set(name, value);
 	}
