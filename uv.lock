@@ -1269,9 +1269,13 @@ dependencies = [
     { name = "ifaddr" },
     { name = "jupyter" },
     { name = "loguru" },
-    { name = "nfstream" },
     { name = "polars" },
     { name = "sqlalchemy" },
+]
+
+[package.dev-dependencies]
+capture = [
+    { name = "nfstream" },
 ]
 
 [package.metadata]
@@ -1280,10 +1284,12 @@ requires-dist = [
     { name = "ifaddr", specifier = ">=0.2.0" },
     { name = "jupyter", specifier = ">=1.1.1" },
     { name = "loguru", specifier = ">=0.7.3" },
-    { name = "nfstream", specifier = ">=6.6.0" },
     { name = "polars", specifier = ">=1.44.2" },
     { name = "sqlalchemy", specifier = ">=2.0.0,<3" },
 ]
+
+[package.metadata.requires-dev]
+capture = [{ name = "nfstream", specifier = ">=6.6.0" }]
 
 [[package]]
 name = "nfstream"

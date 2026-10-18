@@ -14,6 +14,7 @@ interface CaptureRun {
 }
 
 interface CaptureStatus {
+	available: boolean;
 	running: boolean;
 	run: CaptureRun | null;
 }
@@ -25,10 +26,12 @@ interface Props {
 }
 
 const { interfaces, status, initialFlowId } = Astro.props;
+const UNAVAILABLE_TEXT = "Live capture is unavailable: the backend could not load NFStream";
 const defaultInterface =
 	interfaces.find((item) => item.name === "enp34s0")?.name ?? interfaces[0]?.name ?? "";
 
 function statusText(captureStatus: CaptureStatus): string {
+	if (!captureStatus.available) return UNAVAILABLE_TEXT;
 	if (!captureStatus.running || !captureStatus.run) return "Stopped";
 	const startedAt = new Intl.DateTimeFormat(undefined, {
 		hour: "2-digit",
@@ -40,6 +43,7 @@ function statusText(captureStatus: CaptureStatus): string {
 ---
 
 <capture-control
+	data-available={status.available ? "true" : "false"}
 	data-running={status.running ? "true" : "false"}
 	data-initial-flow-id={initialFlowId}
 >
@@ -48,7 +52,7 @@ function statusText(captureStatus: CaptureStatus): string {
 		<select
 			id="capture-interface"
 			data-interface-select
-			disabled={status.running || interfaces.length === 0}
+			disabled={!status.available || status.running || interfaces.length === 0}
 		>
 			{interfaces.length > 0 ?
 				interfaces.map((item) => (
@@ -62,7 +66,7 @@ function statusText(captureStatus: CaptureStatus): string {
 			type="button"
 			class="capture-control__button"
 			data-capture-toggle
-			disabled={!status.running && interfaces.length === 0}
+			disabled={!status.available || (!status.running && interfaces.length === 0)}
 		>
 			{status.running ? "Stop" : "Start"}
 		</button>
@@ -85,6 +89,7 @@ function statusText(captureStatus: CaptureStatus): string {
 	}
 
 	interface CaptureStatus {
+		available: boolean;
 		running: boolean;
 		run: CaptureRun | null;
 	}
@@ -107,7 +112,10 @@ function statusText(captureStatus: CaptureStatus): string {
 		add(recordedAt: string): void;
 	}
 
+	const UNAVAILABLE_TEXT = "Live capture is unavailable: the backend could not load NFStream";
+
 	function formatStatus(status: CaptureStatus): string {
+		if (!status.available) return UNAVAILABLE_TEXT;
 		if (!status.running || !status.run) return "Stopped";
 		const startedAt = new Intl.DateTimeFormat(undefined, {
 			hour: "2-digit",
@@ -125,6 +133,7 @@ function statusText(captureStatus: CaptureStatus): string {
 		private flowList: HTMLOListElement | null = null;
 		private sparkline: FlowSparklineElement | null = null;
 		private eventSource: EventSource | null = null;
+		private available = true;
 		private running = false;
 		private requestPending = false;
 		private initialFlowId = 0;
@@ -149,6 +158,7 @@ function statusText(captureStatus: CaptureStatus): string {
 			this.spinner = this.querySelector("ascii-spinner");
 			this.flowList = this.querySelector("[data-flow-list]");
 			this.sparkline = this.querySelector("flow-sparkline");
+			this.available = this.dataset.available === "true";
 			this.running = this.dataset.running === "true";
 			const initialFlowId = Number(this.dataset.initialFlowId);
 			this.initialFlowId = Number.isSafeInteger(initialFlowId) ? initialFlowId : 0;
@@ -201,6 +211,7 @@ function statusText(captureStatus: CaptureStatus): string {
 		}
 
 		private renderStatus(status: CaptureStatus): void {
+			this.available = status.available;
 			this.running = status.running;
 			if (this.statusElement) this.statusElement.textContent = formatStatus(status);
 			this.spinner?.toggleAttribute("active", this.running);
@@ -209,12 +220,15 @@ function statusText(captureStatus: CaptureStatus): string {
 
 		private updateControls(): void {
 			if (this.interfaceSelect) {
-				this.interfaceSelect.disabled = this.running || this.requestPending;
+				this.interfaceSelect.disabled =
+					!this.available || this.running || this.requestPending;
 			}
 			if (this.toggleButton) {
 				this.toggleButton.textContent = this.running ? "Stop" : "Start";
 				this.toggleButton.disabled =
-					this.requestPending || (!this.running && !this.interfaceSelect?.value);
+					!this.available ||
+					this.requestPending ||
+					(!this.running && !this.interfaceSelect?.value);
 			}
 		}
 
