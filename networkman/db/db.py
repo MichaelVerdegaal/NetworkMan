@@ -1,6 +1,6 @@
 from collections.abc import Generator
 
-from sqlalchemy import URL, create_engine, event
+from sqlalchemy import URL, create_engine, event, inspect
 from sqlalchemy.engine import Engine
 from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.orm import Session, sessionmaker
@@ -45,6 +45,14 @@ def init_db() -> None:
     to an existing table are created one by one.
     """
     Base.metadata.create_all(engine)
+    with engine.begin() as connection:
+        device_columns = {
+            column["name"] for column in inspect(connection).get_columns("devices")
+        }
+        if "name" not in device_columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE devices ADD COLUMN name VARCHAR(80)"
+            )
     for table in Base.metadata.sorted_tables:
         for index in table.indexes:
             index.create(engine, checkfirst=True)

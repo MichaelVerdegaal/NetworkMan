@@ -2,7 +2,7 @@ import ipaddress
 from datetime import UTC, datetime
 from typing import final, override
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import DateTime, TypeDecorator
@@ -70,6 +70,7 @@ class Device(Base):
     __tablename__: str = "devices"
 
     mac_address: Mapped[str] = mapped_column(primary_key=True)
+    name: Mapped[str | None] = mapped_column(String(80))
     first_seen: Mapped[datetime] = mapped_column(UTCDateTime())
     last_seen: Mapped[datetime] = mapped_column(UTCDateTime())
     addresses: Mapped[list[DeviceAddress]] = relationship(

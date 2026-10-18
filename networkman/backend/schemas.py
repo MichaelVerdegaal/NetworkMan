@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class FlowSchema(BaseModel):
@@ -19,6 +19,8 @@ class FlowSchema(BaseModel):
     last_seen: datetime
     src_device_mac: str | None = None
     dst_device_mac: str | None = None
+    src_device_name: str | None = None
+    dst_device_name: str | None = None
 
 
 class DeviceSchema(BaseModel):
@@ -27,7 +29,14 @@ class DeviceSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     mac_address: str
+    name: str | None = None
     ipv4_addresses: list[str]
     ipv6_addresses: list[str]
     first_seen: datetime
     last_seen: datetime
+
+
+class DeviceNameUpdate(BaseModel):
+    """Validated payload for setting or clearing a device name."""
+
+    name: str | None = Field(max_length=80)

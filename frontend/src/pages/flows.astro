@@ -13,8 +13,9 @@ const columns: Column[] = [
 	{ key: "src_port", label: "Src port", widthCh: 11, title: "Source port" },
 	{
 		key: "src_mac",
-		label: "Src MAC",
+		label: "Src device",
 		widthCh: 19,
+		displayKey: "src_device_name",
 		linkKey: "src_device_mac",
 		linkHref: "/devices?mac=",
 	},
@@ -22,8 +23,9 @@ const columns: Column[] = [
 	{ key: "dst_port", label: "Dst port", widthCh: 11, title: "Destination port" },
 	{
 		key: "dst_mac",
-		label: "Dst MAC",
+		label: "Dst device",
 		widthCh: 19,
+		displayKey: "dst_device_name",
 		linkKey: "dst_device_mac",
 		linkHref: "/devices?mac=",
 	},
