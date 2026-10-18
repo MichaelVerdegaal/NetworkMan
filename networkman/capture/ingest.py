@@ -200,3 +200,29 @@ def write_batch(session: Session, run_id: int, flows: list[NFlow]) -> None:
         .where(CaptureRun.id == run_id)
         .values(flow_count=CaptureRun.flow_count + len(flows))
     )
+
+
+def finish_run(
+    session: Session,
+    run_id: int,
+    status: str,
+    error: str | None,
+) -> None:
+    """Record the final status and stop time for a capture run.
+
+    Args:
+        session: Database session for the final update.
+        run_id: Capture run to finish.
+        status: Final run status.
+        error: Captured exception details, or ``None`` on normal stop.
+
+    Raises:
+        LookupError: If the capture run does not exist.
+    """
+    capture_run = session.get(CaptureRun, run_id)
+    if capture_run is None:
+        raise LookupError(f"Capture run {run_id} was not found.")
+
+    capture_run.status = status
+    capture_run.error = error
+    capture_run.stopped_at = datetime.now(UTC)

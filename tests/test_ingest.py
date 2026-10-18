@@ -9,7 +9,7 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
-from networkman.capture.ingest import write_batch
+from networkman.capture.ingest import finish_run, write_batch
 from networkman.db.models import Base, CaptureRun, Flow
 
 
@@ -81,6 +81,30 @@ class WriteBatchTests(unittest.TestCase):
         self.assertEqual(recorded_at_count, 1)
         self.assertGreater(named_application_count, 0)
         self.assertGreater(named_server_count, 0)
+
+    def test_finish_run_records_status_error_and_stop_time(self) -> None:
+        started_at = datetime.now(UTC)
+        with Session(self.engine) as session:
+            capture_run = CaptureRun(
+                interface="test0",
+                status="running",
+                started_at=started_at,
+                settings="{}",
+            )
+            session.add(capture_run)
+            session.flush()
+
+            finish_run(session, capture_run.id, "error", "RuntimeError('failed')")
+            session.commit()
+
+            saved_run = session.get(CaptureRun, capture_run.id)
+            self.assertIsNotNone(saved_run)
+            assert saved_run is not None
+            self.assertEqual(saved_run.status, "error")
+            self.assertEqual(saved_run.error, "RuntimeError('failed')")
+            self.assertIsNotNone(saved_run.stopped_at)
+            assert saved_run.stopped_at is not None
+            self.assertGreaterEqual(saved_run.stopped_at, started_at)
 
 
 if __name__ == "__main__":
