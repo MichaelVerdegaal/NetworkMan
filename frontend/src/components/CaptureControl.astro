@@ -1,0 +1,337 @@
+---
+import AsciiSpinner from "./AsciiSpinner.astro";
+
+interface InterfaceInfo {
+	name: string;
+	ips: string[];
+}
+
+interface CaptureRun {
+	interface: string;
+	status: string;
+	started_at: string;
+	flow_count: number;
+}
+
+interface CaptureStatus {
+	running: boolean;
+	run: CaptureRun | null;
+}
+
+interface Props {
+	interfaces: InterfaceInfo[];
+	status: CaptureStatus;
+}
+
+const { interfaces, status } = Astro.props;
+const defaultInterface =
+	interfaces.find((item) => item.name === "enp34s0")?.name ?? interfaces[0]?.name ?? "";
+
+function statusText(captureStatus: CaptureStatus): string {
+	if (!captureStatus.running || !captureStatus.run) return "Stopped";
+	const startedAt = new Intl.DateTimeFormat(undefined, {
+		hour: "2-digit",
+		minute: "2-digit",
+		hourCycle: "h23",
+	}).format(new Date(captureStatus.run.started_at));
+	return `Capturing on ${captureStatus.run.interface} since ${startedAt}, ${captureStatus.run.flow_count.toLocaleString()} flows`;
+}
+---
+
+<capture-control data-running={status.running ? "true" : "false"}>
+	<div class="capture-control__toolbar">
+		<label for="capture-interface">Network interface</label>
+		<select
+			id="capture-interface"
+			data-interface-select
+			disabled={status.running || interfaces.length === 0}
+		>
+			{interfaces.length > 0 ?
+				interfaces.map((item) => (
+					<option value={item.name} selected={item.name === defaultInterface}>
+						{item.name} — {item.ips.join(", ")}
+					</option>
+				))
+			: <option value="">No interfaces available</option>}
+		</select>
+		<button
+			type="button"
+			class="capture-control__button"
+			data-capture-toggle
+			disabled={!status.running && interfaces.length === 0}
+		>
+			{status.running ? "Stop" : "Start"}
+		</button>
+	</div>
+
+	<div class="capture-control__status">
+		<AsciiSpinner active={status.running} />
+		<p role="status" data-capture-status>{statusText(status)}</p>
+	</div>
+
+	<slot />
+</capture-control>
+
+<script>
+	interface CaptureRun {
+		interface: string;
+		status: string;
+		started_at: string;
+		flow_count: number;
+	}
+
+	interface CaptureStatus {
+		running: boolean;
+		run: CaptureRun | null;
+	}
+
+	interface CapturedFlow {
+		id: number;
+		recorded_at: string;
+		src_ip: string;
+		src_port: number;
+		dst_ip: string;
+		dst_port: number;
+		protocol: string;
+		application_name: string | null;
+		requested_server_name: string | null;
+		system_process_name: string | null;
+		system_process_pid: number | null;
+	}
+
+	interface FlowSparklineElement extends HTMLElement {
+		add(recordedAt: string): void;
+	}
+
+	function formatStatus(status: CaptureStatus): string {
+		if (!status.running || !status.run) return "Stopped";
+		const startedAt = new Intl.DateTimeFormat(undefined, {
+			hour: "2-digit",
+			minute: "2-digit",
+			hourCycle: "h23",
+		}).format(new Date(status.run.started_at));
+		return `Capturing on ${status.run.interface} since ${startedAt}, ${status.run.flow_count.toLocaleString()} flows`;
+	}
+
+	class CaptureControl extends HTMLElement {
+		private interfaceSelect: HTMLSelectElement | null = null;
+		private toggleButton: HTMLButtonElement | null = null;
+		private statusElement: HTMLElement | null = null;
+		private spinner: HTMLElement | null = null;
+		private flowList: HTMLOListElement | null = null;
+		private sparkline: FlowSparklineElement | null = null;
+		private eventSource: EventSource | null = null;
+		private running = false;
+		private requestPending = false;
+
+		private readonly onToggle = (): void => {
+			void this.toggleCapture();
+		};
+
+		private readonly onVisibilityChange = (): void => {
+			if (document.hidden) {
+				this.closeEventSource();
+			} else {
+				this.openEventSource();
+			}
+		};
+
+		connectedCallback(): void {
+			this.interfaceSelect = this.querySelector("[data-interface-select]");
+			this.toggleButton = this.querySelector("[data-capture-toggle]");
+			this.statusElement = this.querySelector("[data-capture-status]");
+			this.spinner = this.querySelector("ascii-spinner");
+			this.flowList = this.querySelector("[data-flow-list]");
+			this.sparkline = this.querySelector("flow-sparkline");
+			this.running = this.dataset.running === "true";
+
+			this.toggleButton?.addEventListener("click", this.onToggle);
+			document.addEventListener("visibilitychange", this.onVisibilityChange);
+			this.updateControls();
+			this.openEventSource();
+		}
+
+		disconnectedCallback(): void {
+			this.toggleButton?.removeEventListener("click", this.onToggle);
+			document.removeEventListener("visibilitychange", this.onVisibilityChange);
+			this.closeEventSource();
+		}
+
+		private async toggleCapture(): Promise<void> {
+			if (!this.interfaceSelect || !this.toggleButton || !this.statusElement) return;
+			this.requestPending = true;
+			this.updateControls();
+			const action = this.running ? "stop" : "start";
+
+			try {
+				const response = await fetch(`/api/capture/${action}`, {
+					method: "POST",
+					...(action === "start"
+						? {
+							headers: { "Content-Type": "application/json" },
+							body: JSON.stringify({ interface: this.interfaceSelect.value }),
+						}
+						: {}),
+				});
+				const payload: unknown = await response.json();
+				if (!response.ok) {
+					const detail =
+						typeof payload === "object" && payload !== null && "detail" in payload
+							? String(payload.detail)
+							: "Unable to update capture status";
+					this.statusElement.textContent = detail;
+					return;
+				}
+				this.renderStatus(payload as CaptureStatus);
+			} catch {
+				this.statusElement.textContent = "Unable to update capture status";
+			} finally {
+				this.requestPending = false;
+				this.updateControls();
+			}
+		}
+
+		private renderStatus(status: CaptureStatus): void {
+			this.running = status.running;
+			if (this.statusElement) this.statusElement.textContent = formatStatus(status);
+			this.spinner?.toggleAttribute("active", this.running);
+			this.updateControls();
+		}
+
+		private updateControls(): void {
+			if (this.interfaceSelect) {
+				this.interfaceSelect.disabled = this.running || this.requestPending;
+			}
+			if (this.toggleButton) {
+				this.toggleButton.textContent = this.running ? "Stop" : "Start";
+				this.toggleButton.disabled =
+					this.requestPending || (!this.running && !this.interfaceSelect?.value);
+			}
+		}
+
+		private openEventSource(): void {
+			if (this.eventSource || document.hidden) return;
+			const eventSource = new EventSource("/api/capture/events");
+			eventSource.addEventListener("status", (event: Event) => {
+				try {
+					this.renderStatus(JSON.parse((event as MessageEvent<string>).data) as CaptureStatus);
+				} catch {
+					return;
+				}
+			});
+			eventSource.addEventListener("flow", (event: Event) => {
+				try {
+					this.addFlow(JSON.parse((event as MessageEvent<string>).data) as CapturedFlow);
+				} catch {
+					return;
+				}
+			});
+			this.eventSource = eventSource;
+		}
+
+		private closeEventSource(): void {
+			this.eventSource?.close();
+			this.eventSource = null;
+		}
+
+		private addFlow(flow: CapturedFlow): void {
+			if (!this.flowList || !Number.isInteger(flow.id)) return;
+			const flowId = String(flow.id);
+			const alreadyListed = Array.from(this.flowList.children).some(
+				(item) => (item as HTMLElement).dataset.flowId === flowId,
+			);
+			if (alreadyListed) return;
+
+			this.flowList.querySelector("[data-empty-flow]")?.remove();
+			const item = document.createElement("li");
+			item.dataset.flowId = flowId;
+			const timestamp = new Date(flow.recorded_at);
+			const time = Number.isNaN(timestamp.valueOf())
+				? flow.recorded_at
+				: new Intl.DateTimeFormat(undefined, {
+						hour: "2-digit",
+						minute: "2-digit",
+						second: "2-digit",
+					}).format(timestamp);
+			const processName = flow.system_process_name || "—";
+			const processId =
+				typeof flow.system_process_pid === "number" && flow.system_process_pid >= 0
+					? ` (pid ${flow.system_process_pid})`
+					: "";
+			item.textContent = [
+				time,
+				`${flow.src_ip}:${flow.src_port} → ${flow.dst_ip}:${flow.dst_port}`,
+				flow.protocol,
+				flow.application_name || "—",
+				flow.requested_server_name || "—",
+				`${processName}${processId}`,
+			].join(" · ");
+			this.flowList.prepend(item);
+			while (this.flowList.children.length > 20) this.flowList.lastElementChild?.remove();
+			this.sparkline?.add(flow.recorded_at);
+		}
+	}
+
+	if (!customElements.get("capture-control")) {
+		customElements.define("capture-control", CaptureControl);
+	}
+</script>
+
+<style>
+	capture-control {
+		display: block;
+	}
+
+	.capture-control__toolbar {
+		display: flex;
+		align-items: end;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.capture-control__toolbar label {
+		color: var(--color-text-secondary);
+	}
+
+	.capture-control__toolbar select {
+		max-inline-size: 100%;
+		padding: 0.5rem;
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+		background: var(--color-fg);
+		color: var(--color-text-secondary);
+		font: inherit;
+	}
+
+	.capture-control__button {
+		padding: 0.5rem 0.8rem;
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+		background: var(--color-fg);
+		color: var(--color-text-secondary);
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.capture-control__button:hover:not(:disabled) {
+		background: var(--color-text-primary);
+		color: var(--color-bg);
+	}
+
+	.capture-control__button:disabled {
+		cursor: not-allowed;
+		opacity: 0.55;
+	}
+
+	.capture-control__status {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-block-size: 2rem;
+		margin-block: 0.75rem 1rem;
+	}
+
+	.capture-control__status p {
+		margin: 0;
+	}
+</style>

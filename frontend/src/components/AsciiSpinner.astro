@@ -1,0 +1,85 @@
+---
+interface Props {
+	active?: boolean;
+}
+
+const { active = false } = Astro.props;
+---
+
+<ascii-spinner aria-hidden="true" active={active ? "" : undefined}>·······</ascii-spinner>
+
+<script>
+	import { mount } from "ascii.rest";
+
+	const FRAMES: string[] = [
+		"█······",
+		"·█·····",
+		"··█····",
+		"···█···",
+		"····█··",
+		"·····█·",
+		"······█",
+		"·····█·",
+		"····█··",
+		"···█···",
+		"··█····",
+		"·█·····",
+	];
+
+	const scanner = {
+		meta: {
+			name: "scanner",
+			category: "ui" as const,
+			note: "one block sweeping a row",
+			cols: 7,
+			rows: 1,
+			fps: 12,
+		},
+		default: () => (t: number) => FRAMES[Math.floor(t * 12) % FRAMES.length],
+	};
+
+	class AsciiSpinner extends HTMLElement {
+		static observedAttributes = ["active"];
+		private stopAnimation: (() => void) | null = null;
+
+		connectedCallback(): void {
+			this.setAttribute("aria-hidden", "true");
+			this.render();
+		}
+
+		disconnectedCallback(): void {
+			this.stopAnimation?.();
+			this.stopAnimation = null;
+		}
+
+		attributeChangedCallback(_name: string, oldValue: string | null, newValue: string | null): void {
+			if (oldValue !== newValue && this.isConnected) this.render();
+		}
+
+		private render(): void {
+			this.stopAnimation?.();
+			this.stopAnimation = null;
+			this.replaceChildren();
+
+			if (this.hasAttribute("active")) {
+				this.stopAnimation = mount(this, scanner);
+			} else {
+				this.textContent = "·······";
+			}
+		}
+	}
+
+	if (!customElements.get("ascii-spinner")) {
+		customElements.define("ascii-spinner", AsciiSpinner);
+	}
+</script>
+
+<style>
+	ascii-spinner {
+		display: inline-block;
+		min-inline-size: 7ch;
+		color: var(--color-interactive-feedback);
+		white-space: pre;
+		line-height: 1;
+	}
+</style>

@@ -104,4 +104,26 @@ const navItems = [
 		max-width: 100%;
 		max-height: 2rem;
 	}
+
+	@media (max-width: 42rem) {
+		.navigation {
+			grid-auto-flow: row;
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0.25rem;
+		}
+
+		.navigation__menu {
+			min-width: 0;
+			padding-block: 0.25rem;
+		}
+
+		.navigation__menu ul {
+			flex-wrap: wrap;
+			gap: 0.25rem 0.5rem;
+		}
+
+		.navigation__menu a {
+			padding-inline: 0.25rem;
+		}
+	}
 </style>
