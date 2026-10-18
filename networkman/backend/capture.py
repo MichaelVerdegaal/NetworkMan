@@ -1,0 +1,199 @@
+import asyncio
+import json
+import multiprocessing as mp
+import os
+import signal
+from datetime import UTC, datetime
+from typing import TypedDict
+
+import ifaddr
+from fastapi import HTTPException
+from sqlalchemy import select
+
+from networkman.capture.ingest import finish_run
+from networkman.capture.worker import run_capture
+from networkman.db import SessionFactory
+from networkman.db.models import CaptureRun
+
+from .schemas import CaptureRunSchema
+
+CAPTURE_SETTINGS: dict[str, int] = {
+    "n_dissections": 20,
+    "n_meters": 1,
+    "max_nflows": 0,
+    "active_timeout": 60,
+    "idle_timeout": 10,
+    "system_visibility_mode": 1,
+}
+
+
+class CaptureStatus(TypedDict):
+    running: bool
+    run: CaptureRunSchema | None
+
+
+class InterfaceInfo(TypedDict):
+    name: str
+    ips: list[str]
+
+
+def get_interfaces() -> list[InterfaceInfo]:
+    """Return configured interface names and their IP addresses."""
+    interfaces: list[InterfaceInfo] = []
+    for adapter in ifaddr.get_adapters(include_unconfigured=False):
+        addresses: list[str] = []
+        for address in adapter.ips:
+            ip_value = address.ip
+            addresses.append(ip_value[0] if isinstance(ip_value, tuple) else ip_value)
+        interfaces.append({"name": adapter.name, "ips": addresses})
+    return interfaces
+
+
+class CaptureManager:
+    """Own the capture worker process for the API lifetime."""
+
+    def __init__(self) -> None:
+        self._lock: asyncio.Lock = asyncio.Lock()
+        self._process: mp.Process | None = None
+        self._run_id: int | None = None
+
+    def is_running(self) -> bool:
+        """Return whether the managed worker process is alive."""
+        return self._process is not None and self._process.is_alive()
+
+    def status_snapshot(self) -> CaptureStatus:
+        """Read the latest capture run and current worker state."""
+        with SessionFactory() as session:
+            run = session.scalar(
+                select(CaptureRun).order_by(CaptureRun.id.desc()).limit(1)
+            )
+            run_schema = (
+                CaptureRunSchema.model_validate(run) if run is not None else None
+            )
+        return {"running": self.is_running(), "run": run_schema}
+
+    async def status(self) -> CaptureStatus:
+        """Return the latest capture run without blocking the event loop on SQLite."""
+        async with self._lock:
+            return await asyncio.to_thread(self.status_snapshot)
+
+    async def start(self, interface: str) -> CaptureStatus:
+        """Start a capture worker for a configured interface.
+
+        Args:
+            interface: Network interface name.
+
+        Returns:
+            The current capture status.
+
+        Raises:
+            HTTPException: If the interface is not configured.
+        """
+        async with self._lock:
+            if self.is_running():
+                return self.status_snapshot()
+
+            if self._process is not None:
+                self._process.join()
+                self._process = None
+                self._run_id = None
+
+            if interface not in {item["name"] for item in get_interfaces()}:
+                raise HTTPException(status_code=422, detail="Unknown interface")
+
+            with SessionFactory.begin() as session:
+                capture_run = CaptureRun(
+                    interface=interface,
+                    status="running",
+                    started_at=datetime.now(UTC),
+                    settings=json.dumps(CAPTURE_SETTINGS, sort_keys=True),
+                )
+                session.add(capture_run)
+                session.flush()
+                run_id: int = capture_run.id
+
+            process = mp.get_context("spawn").Process(
+                target=run_capture,
+                args=(run_id, interface),
+                daemon=False,
+            )
+            try:
+                process.start()
+            except Exception as exc:
+                with SessionFactory.begin() as session:
+                    finish_run(session, run_id, "error", repr(exc))
+                raise
+
+            if process.pid is None:
+                with SessionFactory.begin() as session:
+                    finish_run(
+                        session,
+                        run_id,
+                        "error",
+                        "Spawned capture worker has no process ID.",
+                    )
+                raise RuntimeError("Spawned capture worker has no process ID.")
+
+            self._process = process
+            self._run_id = run_id
+            with SessionFactory.begin() as session:
+                capture_run = session.get(CaptureRun, run_id)
+                if capture_run is None:
+                    raise LookupError(f"Capture run {run_id} was not found.")
+                capture_run.pid = process.pid
+
+            return self.status_snapshot()
+
+    async def stop(self) -> CaptureStatus:
+        """Stop the worker with SIGINT, escalating to SIGKILL after ten seconds."""
+        async with self._lock:
+            process = self._process
+            run_id = self._run_id
+            if process is None:
+                return await asyncio.to_thread(self.status_snapshot)
+
+            if not process.is_alive():
+                await asyncio.to_thread(process.join)
+                self._process = None
+                self._run_id = None
+                return await asyncio.to_thread(self.status_snapshot)
+
+            pid = process.pid
+            if pid is None:
+                raise RuntimeError("Capture worker has no process ID.")
+            try:
+                os.kill(pid, signal.SIGINT)
+            except ProcessLookupError:
+                pass
+
+            await asyncio.to_thread(process.join, 10)
+            if process.is_alive():
+                try:
+                    os.killpg(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                await asyncio.to_thread(process.join)
+                if run_id is not None:
+                    with SessionFactory.begin() as session:
+                        finish_run(session, run_id, "interrupted", None)
+
+            self._process = None
+            self._run_id = None
+            return await asyncio.to_thread(self.status_snapshot)
+
+    def interrupt_stale_runs(self) -> None:
+        """Stop workers left running by an API process that exited unexpectedly."""
+        with SessionFactory() as session:
+            stale_runs = session.scalars(
+                select(CaptureRun).where(CaptureRun.status == "running")
+            ).all()
+            run_processes = [(run.id, run.pid) for run in stale_runs]
+
+        for run_id, pid in run_processes:
+            if pid is not None:
+                try:
+                    os.killpg(pid, signal.SIGINT)
+                except ProcessLookupError:
+                    pass
+            with SessionFactory.begin() as session:
+                finish_run(session, run_id, "interrupted", None)

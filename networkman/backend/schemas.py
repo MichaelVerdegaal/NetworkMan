@@ -60,6 +60,12 @@ class CaptureRunSchema(BaseModel):
     flow_count: int
 
 
+class CaptureStartRequest(BaseModel):
+    """Request body for starting a capture on a network interface."""
+
+    interface: str
+
+
 class DeviceSchema(BaseModel):
     """Pydantic Schema for the Device model"""
 

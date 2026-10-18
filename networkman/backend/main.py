@@ -1,17 +1,32 @@
+import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import AwareDatetime
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from networkman.db import get_session, init_db
-from networkman.db.models import Device, Flow
+from networkman.backend.capture import (
+    CaptureManager,
+    CaptureStatus,
+    InterfaceInfo,
+    get_interfaces,
+)
+from networkman.db import SessionFactory, get_session, init_db
+from networkman.db.models import CaptureRun, Device, Flow
 from networkman.db.queries import query_get_devices, query_get_flows
 
-from .schemas import DeviceNameUpdate, DeviceSchema, FlowSchema
+from .schemas import (
+    CaptureRunSchema,
+    CaptureStartRequest,
+    DeviceNameUpdate,
+    DeviceSchema,
+    FlowSchema,
+)
 
 
 @asynccontextmanager
@@ -25,10 +40,152 @@ async def lifespan(_application: FastAPI) -> AsyncGenerator[None]:
         None: Control while the application is running.
     """
     init_db()
-    yield
+    capture_manager = CaptureManager()
+    _application.state.capture = capture_manager
+    capture_manager.interrupt_stale_runs()
+    try:
+        yield
+    finally:
+        await capture_manager.stop()
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+@app.get("/interfaces")
+def list_interfaces() -> dict[str, list[InterfaceInfo]]:
+    """Return configured network interfaces and their IP addresses."""
+    return {"interfaces": get_interfaces()}
+
+
+@app.get("/capture/status")
+async def get_capture_status(request: Request) -> CaptureStatus:
+    """Return the current worker state and most recent capture run."""
+    capture_manager: CaptureManager = request.app.state.capture
+    return await capture_manager.status()
+
+
+@app.post("/capture/start")
+async def start_capture(
+    capture_request: CaptureStartRequest,
+    request: Request,
+) -> CaptureStatus:
+    """Start capturing on a configured interface."""
+    capture_manager: CaptureManager = request.app.state.capture
+    return await capture_manager.start(capture_request.interface)
+
+
+@app.post("/capture/stop")
+async def stop_capture(request: Request) -> CaptureStatus:
+    """Stop the active capture, if one exists."""
+    capture_manager: CaptureManager = request.app.state.capture
+    return await capture_manager.stop()
+
+
+def _get_initial_flow_id() -> int:
+    """Return the ID just before the 20 most recent flows."""
+    with SessionFactory() as session:
+        latest_id = session.scalar(select(func.max(Flow.id)))
+    return (latest_id or 0) - 20
+
+
+def _read_capture_events(
+    last_id: int,
+    capture_manager: CaptureManager,
+) -> tuple[list[FlowSchema], CaptureStatus]:
+    """Read one flow batch and current run status for an SSE client."""
+    with SessionFactory() as session:
+        flows = session.scalars(
+            select(Flow).where(Flow.id > last_id).order_by(Flow.id.asc()).limit(100)
+        ).all()
+        flow_schemas = [FlowSchema.model_validate(flow) for flow in flows]
+        capture_run = session.scalar(
+            select(CaptureRun).order_by(CaptureRun.id.desc()).limit(1)
+        )
+        status: CaptureStatus = {
+            "running": capture_manager.is_running(),
+            "run": (
+                CaptureRunSchema.model_validate(capture_run)
+                if capture_run is not None
+                else None
+            ),
+        }
+    return flow_schemas, status
+
+
+async def _capture_event_stream(
+    last_id: int,
+    capture_manager: CaptureManager,
+) -> AsyncGenerator[ServerSentEvent]:
+    """Yield flow events and status changes while the client stays connected."""
+    previous_status: tuple[bool, int | None, str | None] | None = None
+    while True:
+        flows, status = await asyncio.to_thread(
+            _read_capture_events,
+            last_id,
+            capture_manager,
+        )
+        run = status["run"]
+        status_key = (
+            status["running"],
+            run.id if run is not None else None,
+            run.status if run is not None else None,
+        )
+        if status_key != previous_status:
+            yield ServerSentEvent(event="status", data=status)
+            previous_status = status_key
+
+        for flow in flows:
+            last_id = flow.id
+            yield ServerSentEvent(event="flow", id=str(flow.id), data=flow)
+
+        await asyncio.sleep(1)
+
+
+@app.get("/capture/events", response_class=EventSourceResponse)
+async def capture_events(request: Request) -> AsyncGenerator[ServerSentEvent]:
+    """Stream recent flows and capture status changes over server-sent events."""
+    last_event_id = request.headers.get("Last-Event-ID")
+    if last_event_id:
+        try:
+            last_id = int(last_event_id)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail="Last-Event-ID must be an integer",
+            ) from exc
+    else:
+        last_id = await asyncio.to_thread(_get_initial_flow_id)
+
+    capture_manager: CaptureManager = request.app.state.capture
+    async for event in _capture_event_stream(last_id, capture_manager):
+        yield event
+
+
+@app.get("/flows/activity")
+def get_flows_activity(
+    session: Annotated[Session, Depends(get_session)],
+    minutes: Annotated[int, Query(gt=0)] = 60,
+) -> dict[str, datetime | list[int]]:
+    """Return recorded flow counts per minute, including the current minute."""
+    end: datetime = datetime.now(UTC).replace(second=0, microsecond=0)
+    start: datetime = end - timedelta(minutes=minutes - 1)
+    end_exclusive: datetime = end + timedelta(minutes=1)
+    minute_bucket = func.strftime("%Y-%m-%d %H:%M", Flow.recorded_at)
+    rows = session.execute(
+        select(minute_bucket, func.count(Flow.id))
+        .where(Flow.recorded_at >= start, Flow.recorded_at < end_exclusive)
+        .group_by(minute_bucket)
+    ).all()
+
+    counts: list[int] = [0] * minutes
+    for bucket, count in rows:
+        bucket_start = datetime.strptime(bucket, "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
+        index = int((bucket_start - start).total_seconds() // 60)
+        if 0 <= index < minutes:
+            counts[index] = count
+
+    return {"end": end, "counts": counts}
 
 
 @app.get("/flows")
