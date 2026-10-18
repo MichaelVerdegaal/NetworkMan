@@ -4,6 +4,7 @@ import multiprocessing as mp
 import os
 import signal
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import TypedDict
 
 import ifaddr
@@ -58,6 +59,40 @@ def get_interfaces() -> list[InterfaceInfo]:
             addresses.append(ip_value[0] if isinstance(ip_value, tuple) else ip_value)
         interfaces.append({"name": adapter.name, "ips": addresses})
     return interfaces
+
+
+def is_capture_worker(pid: int) -> bool:
+    """Return whether a process is still a spawned capture worker.
+
+    A pid stored before a crash or reboot can now belong to another process, and
+    the backend runs as root.
+
+    Args:
+        pid: Worker pid stored in a capture run.
+
+    Returns:
+        True when the process exists and was started by multiprocessing spawn.
+    """
+    try:
+        cmdline: bytes = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return False
+    return b"spawn_main" in cmdline
+
+
+def interrupt_unfinished_run(run_id: int) -> None:
+    """Mark a run interrupted when its worker ended without finishing it.
+
+    This happens when the worker is killed, or stopped before it reaches its own
+    cleanup (a Stop right after Start).
+
+    Args:
+        run_id: Capture run of the worker that has exited.
+    """
+    with SessionFactory.begin() as session:
+        capture_run = session.get(CaptureRun, run_id)
+        if capture_run is not None and capture_run.status == "running":
+            finish_run(session, run_id, "interrupted", None)
 
 
 class CaptureManager:
@@ -116,6 +151,8 @@ class CaptureManager:
 
             if self._process is not None:
                 self._process.join()
+                if self._run_id is not None:
+                    interrupt_unfinished_run(self._run_id)
                 self._process = None
                 self._run_id = None
 
@@ -173,31 +210,26 @@ class CaptureManager:
             if process is None:
                 return await asyncio.to_thread(self.status_snapshot)
 
-            if not process.is_alive():
-                await asyncio.to_thread(process.join)
-                self._process = None
-                self._run_id = None
-                return await asyncio.to_thread(self.status_snapshot)
-
-            pid = process.pid
-            if pid is None:
-                raise RuntimeError("Capture worker has no process ID.")
-            try:
-                os.kill(pid, signal.SIGINT)
-            except ProcessLookupError:
-                pass
-
-            await asyncio.to_thread(process.join, 10)
             if process.is_alive():
+                pid = process.pid
+                if pid is None:
+                    raise RuntimeError("Capture worker has no process ID.")
                 try:
-                    os.killpg(pid, signal.SIGKILL)
+                    os.kill(pid, signal.SIGINT)
                 except ProcessLookupError:
                     pass
-                await asyncio.to_thread(process.join)
-                if run_id is not None:
-                    with SessionFactory.begin() as session:
-                        finish_run(session, run_id, "interrupted", None)
 
+                await asyncio.to_thread(process.join, 10)
+                if process.is_alive():
+                    try:
+                        os.killpg(pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        # No process group yet: the worker has not called setsid.
+                        process.kill()
+            await asyncio.to_thread(process.join)
+
+            if run_id is not None:
+                await asyncio.to_thread(interrupt_unfinished_run, run_id)
             self._process = None
             self._run_id = None
             return await asyncio.to_thread(self.status_snapshot)
@@ -213,7 +245,7 @@ class CaptureManager:
         for run_id, pid in run_processes:
             # Without NFStream this machine never started the worker, and
             # os.killpg does not exist on Windows.
-            if pid is not None and CAPTURE_AVAILABLE:
+            if pid is not None and CAPTURE_AVAILABLE and is_capture_worker(pid):
                 try:
                     os.killpg(pid, signal.SIGINT)
                 except ProcessLookupError:
