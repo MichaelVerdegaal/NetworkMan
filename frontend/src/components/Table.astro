@@ -182,7 +182,8 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 	}
 
 	:global(.site-table .data-table__column),
-	:global(.site-table .data-table__cell) {
+	:global(.site-table .data-table__cell),
+	:global(.site-table .data-table__actions) {
 		/* Inner grid: cells draw right and top lines, the wrapper draws the frame.
 		   Top lines (not bottom) so hidden rows from pagination never leave a double line. */
 		border-block-end: 0;
@@ -192,7 +193,8 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 		vertical-align: bottom;
 	}
 
-	:global(.site-table .data-table__cell) {
+	:global(.site-table .data-table__cell),
+	:global(.site-table .data-table__actions) {
 		border-block-start: var(--border-size) solid var(--color-border);
 		color: var(--color-text-secondary);
 	}
@@ -217,7 +219,13 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 		min-block-size: 0;
 	}
 
-	:global(.site-table .data-table__row:hover > .data-table__cell) {
+	/* The package pads and middle-aligns the action cell; match the other cells. */
+	:global(.site-table .data-table__actions) {
+		text-align: start;
+	}
+
+	:global(.site-table .data-table__row:hover > .data-table__cell),
+	:global(.site-table .data-table__row:hover > .data-table__actions) {
 		background-color: var(--color-text-primary);
 		color: var(--color-bg);
 	}
@@ -251,7 +259,8 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 	:global(.site-table__row-action) {
 		border: var(--border-size) solid var(--color-border);
 		border-radius: var(--border-radius);
-		padding: 0.2rem 0.4rem;
+		/* No block padding, so the button does not make its row taller than the others. */
+		padding: 0 0.4rem;
 		background: var(--color-fg);
 		color: var(--color-text-secondary);
 		font: inherit;

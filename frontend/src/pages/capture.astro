@@ -55,27 +55,37 @@ const [interfaceData, captureStatus, activity] = await Promise.all([
 ---
 
 <BaseLayout pageTitle="Capture">
-	<CaptureControl
-		interfaces={interfaceData.interfaces}
-		status={captureStatus}
-		initialFlowId={activity.last_id}
-	>
+	{!captureStatus.available ?
 		<section class="capture-section">
-			<h2>Flow activity</h2>
-			<FlowSparkline end={activity.end} counts={activity.counts} />
+			<h2>Live capture is unavailable</h2>
+			<p>
+				The backend could not load NFStream, which needs Linux. Stored flows are still on the <a href="/flows">Flows</a> and <a href="/devices">Devices</a> pages.
+			</p>
 		</section>
+	:	<>
+		<CaptureControl
+			interfaces={interfaceData.interfaces}
+			status={captureStatus}
+			initialFlowId={activity.last_id}
+		>
+			<section class="capture-section">
+				<h2>Flow activity</h2>
+				<FlowSparkline end={activity.end} counts={activity.counts} />
+			</section>
 
-		<section class="capture-section">
-			<h2>Latest flows</h2>
-			<ol class="capture-flow-list" data-flow-list>
-				<li data-empty-flow>Waiting for flows…</li>
-			</ol>
-		</section>
-	</CaptureControl>
+			<section class="capture-section">
+				<h2>Latest flows</h2>
+				<ol class="capture-flow-list" data-flow-list>
+					<li data-empty-flow>Waiting for flows…</li>
+				</ol>
+			</section>
+		</CaptureControl>
 
-	<p class="capture-help">
-		Flows appear after they go quiet (about 10 s) or every 60 s for long connections. Flows still open when you press Stop are not saved.
-	</p>
+		<p class="capture-help">
+			Flows appear after they go quiet (about 10 s) or every 60 s for long connections. Flows still open when you press Stop are not saved.
+		</p>
+		</>
+	}
 </BaseLayout>
 
 <style>
@@ -90,6 +100,10 @@ const [interfaceData, captureStatus, activity] = await Promise.all([
 	.capture-section h2 {
 		margin-block: 0 0.65rem;
 		font-size: 1.15rem;
+	}
+
+	.capture-section p {
+		margin: 0;
 	}
 
 	.capture-flow-list {
