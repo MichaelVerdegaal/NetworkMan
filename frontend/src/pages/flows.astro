@@ -46,7 +46,7 @@ const columns: Column[] = [
 	{
 		key: "requested_server_name",
 		label: "Domain",
-		widthCh: 26,
+		widthCh: 25,
 		title: "Name the device looked up or connected to, from DNS, TLS or HTTP",
 		format: "domain",
 	},
@@ -124,7 +124,7 @@ function toOptions(values: string[], selected: string[]): Option[] {
 		caption="Flows"
 		columns={columns}
 		query={query}
-		rowAction={{ label: "Details", valueKey: "id", widthCh: 9, includeRow: true }}
+		rowAction={{ label: "Details", valueKey: "id", widthCh: 10, includeRow: true }}
 	>
 		<form method="get" class="flows-filter" slot="filter">
 			{mac && <input type="hidden" name="mac" value={mac} />}
