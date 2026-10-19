@@ -77,22 +77,34 @@ const selectedLabels = options
 				...this.querySelectorAll<HTMLInputElement>("input[type=checkbox]"),
 			];
 
-			this.addEventListener("change", () => this.showSelection());
+			this.addEventListener("change", () => this.showClearButton());
 			this.clearButton.addEventListener("click", () => {
 				for (const checkbox of this.checkboxes) checkbox.checked = false;
-				this.showSelection();
+				this.showClearButton();
 				// The Clear button hides, so keep focus in the list.
 				this.checkboxes[0]?.focus();
 			});
+			// A longer summary widens the toggle and moves the open list away from the
+			// pointer, so the summary only changes once the list closes.
+			this.querySelector(".panel")!.addEventListener("toggle", (event) => {
+				if ((event as ToggleEvent).newState === "closed") this.showSummary();
+			});
 		}
 
-		private showSelection(): void {
-			const labels = this.checkboxes
+		private checkedLabels(): string[] {
+			return this.checkboxes
 				.filter((checkbox) => checkbox.checked)
 				.map((checkbox) => checkbox.dataset.label ?? checkbox.value);
+		}
+
+		private showClearButton(): void {
+			this.clearButton.hidden = this.checkedLabels().length === 0;
+		}
+
+		private showSummary(): void {
+			const labels = this.checkedLabels();
 			this.summary.textContent = formatSelection(this.dataset.label ?? "", labels);
 			this.toggle.toggleAttribute("data-active", labels.length > 0);
-			this.clearButton.hidden = labels.length === 0;
 		}
 	}
 
