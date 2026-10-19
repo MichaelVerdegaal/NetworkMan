@@ -121,6 +121,8 @@ def write_batch(session: Session, run_id: int, flows: list[NFlow]) -> None:
         last_seen: datetime = datetime.fromtimestamp(
             flow.bidirectional_last_seen_ms / 1000, tz=UTC
         )
+        # Without system visibility mode, NFStream does not set the process fields.
+        process_pid: int = getattr(flow, "system_process_pid", -1)
 
         for ip_text, mac_text in (
             (flow.src_ip, flow.src_mac),
@@ -162,17 +164,18 @@ def write_batch(session: Session, run_id: int, flows: list[NFlow]) -> None:
                 "src2dst_bytes": flow.src2dst_bytes,
                 "dst2src_packets": flow.dst2src_packets,
                 "dst2src_bytes": flow.dst2src_bytes,
-                "application_name": flow.application_name,
-                "application_category_name": flow.application_category_name,
+                # NFStream reports "not seen" as "" and a pid of -1; store NULL.
+                "application_name": flow.application_name or None,
+                "application_category_name": flow.application_category_name or None,
                 "application_is_guessed": bool(flow.application_is_guessed),
                 "application_confidence": confidence_name(flow.application_confidence),
-                "requested_server_name": flow.requested_server_name,
-                "client_fingerprint": flow.client_fingerprint,
-                "server_fingerprint": flow.server_fingerprint,
-                "user_agent": flow.user_agent,
-                "content_type": flow.content_type,
-                "system_process_name": getattr(flow, "system_process_name", None),
-                "system_process_pid": getattr(flow, "system_process_pid", None),
+                "requested_server_name": flow.requested_server_name or None,
+                "client_fingerprint": flow.client_fingerprint or None,
+                "server_fingerprint": flow.server_fingerprint or None,
+                "user_agent": flow.user_agent or None,
+                "content_type": flow.content_type or None,
+                "system_process_name": getattr(flow, "system_process_name", "") or None,
+                "system_process_pid": process_pid if process_pid >= 0 else None,
             }
         )
 

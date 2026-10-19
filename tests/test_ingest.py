@@ -7,13 +7,15 @@ from unittest.mock import patch
 
 from nfstream import NFStreamer
 from nfstream.flow import NFlow
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import create_engine, func, or_, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from networkman.capture import worker
 from networkman.capture.ingest import confidence_name, finish_run, write_batch
-from networkman.db.models import Base, CaptureRun, Flow
+from networkman.db import db
+from networkman.db.db import NULLABLE_TEXT_FLOW_COLUMNS, init_db
+from networkman.db.models import Address, Base, CaptureRun, Flow
 
 
 class WriteBatchTests(unittest.TestCase):
@@ -79,11 +81,24 @@ class WriteBatchTests(unittest.TestCase):
                 or 0
             )
 
+            empty_text_count = (
+                session.scalar(
+                    select(func.count(Flow.id)).where(
+                        or_(
+                            *(column == "" for column in NULLABLE_TEXT_FLOW_COLUMNS),
+                            Flow.system_process_pid < 0,
+                        )
+                    )
+                )
+                or 0
+            )
+
         self.assertEqual(flow_count, len(flows))
         self.assertEqual(run_flow_count, len(flows))
         self.assertEqual(recorded_at_count, 1)
         self.assertGreater(named_application_count, 0)
         self.assertGreater(named_server_count, 0)
+        self.assertEqual(empty_text_count, 0)
 
     def test_finish_run_records_status_error_and_stop_time(self) -> None:
         started_at = datetime.now(UTC)
@@ -139,6 +154,89 @@ class WriteBatchTests(unittest.TestCase):
             self.assertEqual(saved_run.status, "error")
             self.assertIn("AttributeError", saved_run.error or "")
             self.assertIsNotNone(saved_run.stopped_at)
+
+
+class InitDbTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = TemporaryDirectory()
+        database_path = Path(self.temp_dir.name) / "networkman-test.db"
+        self.engine: Engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+        Base.metadata.create_all(self.engine)
+
+    def tearDown(self) -> None:
+        self.engine.dispose()
+        self.temp_dir.cleanup()
+
+    def test_replaces_empty_strings_and_negative_pids_once(self) -> None:
+        seen_at = datetime(2026, 1, 1, tzinfo=UTC)
+        with Session(self.engine) as session:
+            capture_run = CaptureRun(
+                interface="test0",
+                status="stopped",
+                started_at=seen_at,
+                settings="{}",
+            )
+            session.add_all(
+                [
+                    capture_run,
+                    Address(ip_address="192.168.1.10", ip_version=4, scope="lan"),
+                    Address(ip_address="203.0.113.5", ip_version=4, scope="remote"),
+                ]
+            )
+            session.flush()
+            session.add(
+                Flow(
+                    capture_run_id=capture_run.id,
+                    nfstream_id=0,
+                    recorded_at=seen_at,
+                    src_ip="192.168.1.10",
+                    src_port=5000,
+                    src_mac="aa",
+                    dst_ip="203.0.113.5",
+                    dst_port=443,
+                    dst_mac="bb",
+                    protocol="TCP",
+                    first_seen=seen_at,
+                    last_seen=seen_at,
+                    ip_version=4,
+                    bidirectional_duration_ms=0,
+                    bidirectional_packets=1,
+                    bidirectional_bytes=60,
+                    src2dst_packets=1,
+                    src2dst_bytes=60,
+                    dst2src_packets=0,
+                    dst2src_bytes=0,
+                    application_name="TLS",
+                    application_category_name="Web",
+                    application_is_guessed=False,
+                    application_confidence="DPI",
+                    requested_server_name="",
+                    client_fingerprint="",
+                    server_fingerprint="",
+                    user_agent="",
+                    content_type="",
+                    system_process_name="",
+                    system_process_pid=-1,
+                )
+            )
+            session.commit()
+
+        with patch.object(db, "engine", self.engine):
+            init_db()
+            with Session(self.engine) as session:
+                flow = session.scalars(select(Flow)).one()
+                self.assertEqual(flow.application_name, "TLS")
+                self.assertIsNone(flow.requested_server_name)
+                self.assertIsNone(flow.user_agent)
+                self.assertIsNone(flow.system_process_name)
+                self.assertIsNone(flow.system_process_pid)
+                # A later "" is not rewritten: the migration has already run.
+                flow.user_agent = ""
+                session.commit()
+            init_db()
+
+        with Session(self.engine) as session:
+            self.assertEqual(session.scalars(select(Flow.user_agent)).one(), "")
 
 
 if __name__ == "__main__":
