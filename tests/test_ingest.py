@@ -198,6 +198,9 @@ class InitDbTests(unittest.TestCase):
 
     def test_fixes_the_misspelled_confidence_name(self) -> None:
         self._add_flow(application_confidence="DEEP_PACKET_NSPECTION")
+        # Databases from before this fix already ran the first migration.
+        with self.engine.begin() as connection:
+            connection.exec_driver_sql("PRAGMA user_version = 1")
 
         with patch.object(db, "engine", self.engine):
             init_db()

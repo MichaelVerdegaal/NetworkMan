@@ -275,6 +275,10 @@ class QueryGetFlowsTests(unittest.TestCase):
                 self._activity_flow(
                     6, "192.168.1.20", "printer.local", ("HTTP", "Web"), None
                 ),
+                # A lookup at an internet resolver: the domain counts once, above.
+                self._activity_flow(
+                    8, "203.0.113.5", "example.org", ("DNS.Google", "Network"), None
+                ),
                 # Started by the remote side: the device did not ask for the name.
                 self._activity_flow(
                     7,
@@ -290,11 +294,11 @@ class QueryGetFlowsTests(unittest.TestCase):
 
         activity = query_get_device_activity(self.session, "aa")
 
-        self.assertEqual(activity.flow_count, 6)
-        self.assertEqual(activity.total_bytes, 120 + 300 + 400 + 500 + 600 + 700)
+        self.assertEqual(activity.flow_count, 7)
+        self.assertEqual(activity.total_bytes, 120 + 300 + 400 + 500 + 600 + 700 + 800)
         self.assertEqual(activity.first_seen, self.start + timedelta(minutes=10))
         self.assertEqual(
-            activity.last_seen, self.start + timedelta(minutes=47, seconds=30)
+            activity.last_seen, self.start + timedelta(minutes=48, seconds=30)
         )
         self.assertEqual(
             activity.top_domains,
@@ -304,6 +308,7 @@ class QueryGetFlowsTests(unittest.TestCase):
             activity.top_apps,
             [
                 TopEntry("TLS", 3, 1600, "Web"),
+                TopEntry("DNS.Google", 1, 800, "Network"),
                 TopEntry("HTTP", 1, 600, "Web"),
                 TopEntry("YouTube", 1, 300, "Media"),
                 TopEntry("Unknown", 1, 120, "Unknown"),

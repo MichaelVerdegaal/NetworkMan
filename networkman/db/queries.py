@@ -97,19 +97,6 @@ class DeviceActivity:
     top_processes: list[TopEntry]
 
 
-def _top_entries(
-    totals: dict[tuple[str | None, str | None], list[int]], limit: int
-) -> list[TopEntry]:
-    """Return the entries with the most bytes, then the most flows."""
-    ranked = sorted(totals.items(), key=lambda item: (-item[1][1], -item[1][0]))
-    return [
-        TopEntry(
-            name=name, category=category, flow_count=flow_count, total_bytes=total_bytes
-        )
-        for (name, category), (flow_count, total_bytes) in ranked[:limit]
-    ]
-
-
 def query_get_device_activity(
     session: Session,
     mac: str,
@@ -121,9 +108,9 @@ def query_get_device_activity(
 
     A flow belongs to the device when one of its endpoint IPs was owned by the
     device when the flow was first observed, as in ``query_get_flows``. Domains only
-    count flows the device started to an internet address, so DNS lookups and local
-    service names do not count twice. Processes are only known for flows of the
-    capturing machine.
+    count flows to an internet address, which the device must have started since
+    internet addresses have no owner, and leave out DNS lookups so a domain does not
+    count twice. Processes are only known for flows of the capturing machine.
 
     Args:
         session: Database session.
@@ -133,70 +120,72 @@ def query_get_device_activity(
         limit: Maximum number of domains, apps and processes each.
 
     Returns:
-        The device's activity, with each top list sorted by bytes.
+        The device's activity, with each top list sorted by bytes, then flows.
     """
-    src_device_mac = _device_mac_at_flow_start(Flow.src_ip)
-    dst_device_mac = _device_mac_at_flow_start(Flow.dst_ip)
     device_ips = select(DeviceAddress.ip_address).where(
         DeviceAddress.mac_address == mac
     )
-    query = (
-        select(
-            Flow.first_seen,
-            Flow.last_seen,
-            Flow.bidirectional_bytes,
-            Flow.requested_server_name,
-            Flow.application_name,
-            Flow.application_category_name,
-            Flow.system_process_name,
-            (src_device_mac == mac).label("device_is_src"),
-            Address.scope.label("dst_scope"),
-        )
-        .join(Address, Address.ip_address == Flow.dst_ip)
+    device_flow = [
         # The IP check is cheap, so the per-flow owner lookups only run on its matches.
-        .where(or_(Flow.src_ip.in_(device_ips), Flow.dst_ip.in_(device_ips)))
-        .where(or_(src_device_mac == mac, dst_device_mac == mac))
-    )
+        or_(Flow.src_ip.in_(device_ips), Flow.dst_ip.in_(device_ips)),
+        or_(
+            _device_mac_at_flow_start(Flow.src_ip) == mac,
+            _device_mac_at_flow_start(Flow.dst_ip) == mac,
+        ),
+    ]
     if start is not None:
-        query = query.where(Flow.first_seen >= start)
+        device_flow.append(Flow.first_seen >= start)
     if end is not None:
-        query = query.where(Flow.first_seen < end)
+        device_flow.append(Flow.first_seen < end)
 
-    # Per key: [flow count, bytes].
-    domains: dict[tuple[str | None, str | None], list[int]] = {}
-    apps: dict[tuple[str | None, str | None], list[int]] = {}
-    processes: dict[tuple[str | None, str | None], list[int]] = {}
-    flow_count = 0
-    total_bytes = 0
-    first_seen: datetime | None = None
-    last_seen: datetime | None = None
-    for row in session.execute(query):
-        flow_count += 1
-        total_bytes += row.bidirectional_bytes
-        first_seen = min(first_seen or row.first_seen, row.first_seen)
-        last_seen = max(last_seen or row.last_seen, row.last_seen)
-        keys = [(apps, (row.application_name, row.application_category_name))]
-        if (
-            row.device_is_src
-            and row.requested_server_name
-            and row.dst_scope == "remote"
-        ):
-            keys.append((domains, (row.requested_server_name, None)))
-        if row.system_process_name:
-            keys.append((processes, (row.system_process_name, None)))
-        for totals, key in keys:
-            counts = totals.setdefault(key, [0, 0])
-            counts[0] += 1
-            counts[1] += row.bidirectional_bytes
+    flow_count, total_bytes, first_seen, last_seen = session.execute(
+        select(
+            func.count(),
+            func.coalesce(func.sum(Flow.bidirectional_bytes), 0),
+            func.min(Flow.first_seen),
+            func.max(Flow.last_seen),
+        ).where(*device_flow)
+    ).one()
+
+    def top(
+        *keys: ColumnElement[str | None], where: list[ColumnElement[bool]]
+    ) -> list[TopEntry]:
+        flows = func.count()
+        flow_bytes = func.sum(Flow.bidirectional_bytes)
+        rows = session.execute(
+            select(*keys, flows, flow_bytes)
+            .where(*device_flow, *where)
+            .group_by(*keys)
+            .order_by(flow_bytes.desc(), flows.desc())
+            .limit(limit)
+        ).all()
+        entries: list[TopEntry] = []
+        for *names, count, size in rows:
+            category = names[1] if len(names) > 1 else None
+            entries.append(TopEntry(names[0], count, size, category))
+        return entries
 
     return DeviceActivity(
         flow_count=flow_count,
         total_bytes=total_bytes,
         first_seen=first_seen,
         last_seen=last_seen,
-        top_domains=_top_entries(domains, limit),
-        top_apps=_top_entries(apps, limit),
-        top_processes=_top_entries(processes, limit),
+        top_domains=top(
+            Flow.requested_server_name,
+            where=[
+                Flow.requested_server_name.is_not(None),
+                Flow.dst_ip.in_(
+                    select(Address.ip_address).where(Address.scope == "remote")
+                ),
+                # nDPI names DNS lookups "DNS" or "DNS.<service>".
+                func.coalesce(Flow.application_name, "") != "DNS",
+                func.coalesce(Flow.application_name, "").not_like("DNS.%"),
+            ],
+        ),
+        top_apps=top(Flow.application_name, Flow.application_category_name, where=[]),
+        top_processes=top(
+            Flow.system_process_name, where=[Flow.system_process_name.is_not(None)]
+        ),
     )
 
 
