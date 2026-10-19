@@ -158,8 +158,15 @@ class Flow(Base):
     """Database record for a captured network flow."""
 
     __tablename__: str = "flows"
-    __table_args__: tuple[UniqueConstraint, ...] = (
+    __table_args__: tuple[UniqueConstraint | Index, ...] = (
         UniqueConstraint("capture_run_id", "nfstream_id"),
+        # The Flows filters read only matching rows, newest first, and the filter
+        # options list each value without a scan of the whole table.
+        Index(
+            "ix_flows_category_first_seen", "application_category_name", "first_seen"
+        ),
+        Index("ix_flows_protocol_first_seen", "protocol", "first_seen"),
+        Index("ix_flows_ip_version_first_seen", "ip_version", "first_seen"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
