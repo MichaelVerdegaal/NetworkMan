@@ -6,7 +6,7 @@ import Table, { type Column } from "../components/Table.astro";
 import Button from "../components/Button.astro";
 import DateRangeInput from "../components/DateRangeInput.astro";
 import { Drawer } from "accessible-astro-components";
-import { dateRangeQuery } from "../dateRange";
+import { dateRangeDays, dateRangeQuery } from "../dateRange";
 
 const pageTitle = "Flows";
 
@@ -89,7 +89,7 @@ const query: Record<string, string> = { mac, ...dateRangeQuery(Astro.url.searchP
 	>
 		<form method="get" class="flows-date-filter" slot="filter">
 			{mac && <input type="hidden" name="mac" value={mac} />}
-			<DateRangeInput id="date-range-input" />
+			<DateRangeInput id="date-range-input" {...dateRangeDays(Astro.url.searchParams)} />
 			<Button buttonText="Select" type="submit" />
 		</form>
 	</Table>

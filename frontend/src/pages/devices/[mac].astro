@@ -6,7 +6,7 @@ import Button from "../../components/Button.astro";
 import DateRangeInput from "../../components/DateRangeInput.astro";
 import TopTable, { type TopEntry } from "../../components/TopTable.astro";
 import { BACKEND_URL } from "../../backend";
-import { dateRangeQuery } from "../../dateRange";
+import { dateRangeDays, dateRangeQuery } from "../../dateRange";
 import { formatBytes, formatTimestamp } from "../../format";
 
 interface Device {
@@ -112,7 +112,7 @@ const identity: [string, string][] =
 				</dl>
 
 				<form method="get" class="device-date-filter">
-					<DateRangeInput id="device-date-range" />
+					<DateRangeInput id="device-date-range" {...dateRangeDays(Astro.url.searchParams)} />
 					<Button buttonText="Select" type="submit" />
 				</form>
 				<p class="device-totals">

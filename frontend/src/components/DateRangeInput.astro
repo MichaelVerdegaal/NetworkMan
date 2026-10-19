@@ -1,20 +1,28 @@
 ---
+interface Props {
+	id?: string;
+	// The chosen days as YYYY-MM-DD, shown and sent again with the form.
+	start?: string;
+	end?: string;
+}
+
 // Popover IDs and anchor names must be unique per instance.
 const uid = `date-range-${crypto.randomUUID().slice(0, 8)}`;
-const { ...rest } = Astro.props;
+const { start, end, ...rest } = Astro.props;
+const range = start && end ? `${start}/${end}` : undefined;
 ---
 
 <date-range-input {...rest} class="dateRangeInput" style={`anchor-name: --${uid}`}>
 	<button type="button" class="toggle" popovertarget={uid}>
-		<span class="rangeValue">Choose date range</span>
+		<span class="rangeValue">{range ? `${start} / ${end}` : "Choose date range"}</span>
 		<!-- Calendar icon -->
 		<svg viewBox="0 0 24 24" aria-hidden="true">
 			<rect x="3" y="5" width="18" height="16" rx="2"></rect>
 			<path d="M3 10h18M8 3v4M16 3v4"></path>
 		</svg>
 	</button>
-	<input type="hidden" name="start" class="startDate" disabled />
-	<input type="hidden" name="end" class="endDate" disabled />
+	<input type="hidden" name="start" class="startDate" value={start} disabled={!range} />
+	<input type="hidden" name="end" class="endDate" value={end} disabled={!range} />
 
 	<div
 		id={uid}
@@ -24,7 +32,7 @@ const { ...rest } = Astro.props;
 		aria-label="Choose date range"
 		style={`position-anchor: --${uid}`}
 	>
-		<calendar-range months="2" locale="en-GB" show-outside-days>
+		<calendar-range months="2" locale="en-GB" show-outside-days value={range}>
 			<svg
 				aria-label="Previous"
 				slot="previous"
@@ -44,6 +52,7 @@ const { ...rest } = Astro.props;
 			<calendar-month></calendar-month>
 			<calendar-month offset="1"></calendar-month>
 		</calendar-range>
+		<button type="button" class="clear" hidden={!range}>Clear</button>
 	</div>
 </date-range-input>
 
@@ -56,6 +65,7 @@ const { ...rest } = Astro.props;
 		private endInput!: HTMLInputElement;
 		private panel!: HTMLElement;
 		private calendar!: HTMLElementTagNameMap["calendar-range"];
+		private clearButton!: HTMLButtonElement;
 
 		connectedCallback(): void {
 			this.rangeValue = this.querySelector(".rangeValue")!;
@@ -63,22 +73,37 @@ const { ...rest } = Astro.props;
 			this.endInput = this.querySelector(".endDate")!;
 			this.panel = this.querySelector(".calendarPopover")!;
 			this.calendar = this.querySelector("calendar-range")!;
+			this.clearButton = this.querySelector(".clear")!;
 
 			this.panel.addEventListener("toggle", (event) => {
 				if ((event as ToggleEvent).newState === "open")
 					this.calendar.focus({ target: "day" });
 			});
 			this.calendar.addEventListener("change", () => this.onRangeChange());
+			this.clearButton.addEventListener("click", () => this.clearRange());
 		}
 
 		private onRangeChange(): void {
 			const [start, end] = this.calendar.value.split("/");
-			this.rangeValue.textContent = `${start} / ${end}`;
+			this.showRange(start, end);
+			this.panel.hidePopover();
+		}
+
+		private clearRange(): void {
+			this.calendar.value = "";
+			this.showRange("", "");
+			this.panel.hidePopover();
+		}
+
+		// Empty days mean no range: the form then sends no start and end.
+		private showRange(start: string, end: string): void {
+			const isSet = start !== "" && end !== "";
+			this.rangeValue.textContent = isSet ? `${start} / ${end}` : "Choose date range";
 			this.startInput.value = start;
 			this.endInput.value = end;
-			this.startInput.disabled = false;
-			this.endInput.disabled = false;
-			this.panel.hidePopover();
+			this.startInput.disabled = !isSet;
+			this.endInput.disabled = !isSet;
+			this.clearButton.hidden = !isSet;
 		}
 	}
 
@@ -154,6 +179,29 @@ const { ...rest } = Astro.props;
 		color: var(--color-text-primary);
 		border: var(--border-size) solid var(--color-border);
 		border-radius: var(--border-radius);
+	}
+
+	.clear {
+		display: block;
+		margin-inline-start: auto;
+		margin-block-start: 0.5rem;
+		padding: 0.35rem 0.6rem;
+		background-color: var(--color-fg);
+		color: var(--color-text-secondary);
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.clear[hidden] {
+		display: none;
+	}
+
+	.clear:hover,
+	.clear:focus-visible {
+		background-color: var(--color-text-primary);
+		color: var(--color-bg);
 	}
 
 	calendar-range::part(heading) {
