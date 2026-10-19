@@ -102,6 +102,29 @@ class DeviceSchema(BaseModel):
     last_seen: datetime
 
 
+class TopEntrySchema(BaseModel):
+    """A domain, app or process, with the flows and bytes it accounts for."""
+
+    name: str | None
+    # Only set for apps: nDPI's category of the app.
+    category: str | None = None
+    flow_count: int
+    total_bytes: int
+
+
+class DeviceActivitySchema(BaseModel):
+    """A device, with a summary of its flows in a time range."""
+
+    device: DeviceSchema
+    flow_count: int
+    total_bytes: int
+    first_seen: datetime | None
+    last_seen: datetime | None
+    top_domains: list[TopEntrySchema]
+    top_apps: list[TopEntrySchema]
+    top_processes: list[TopEntrySchema]
+
+
 class DeviceNameUpdate(BaseModel):
     """Validated payload for setting or clearing a device name."""
 

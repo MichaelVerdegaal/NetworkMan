@@ -2,6 +2,7 @@ import asyncio
 import http.client
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from ipaddress import ip_address
 from typing import Annotated
@@ -24,13 +25,18 @@ from networkman.capture.ingest import is_group_address
 from networkman.config import MANUF_PATH
 from networkman.db import SessionFactory, get_session, init_db
 from networkman.db.models import Address, CaptureRun, Device, Flow
-from networkman.db.queries import query_get_devices, query_get_flows
+from networkman.db.queries import (
+    query_get_device_activity,
+    query_get_devices,
+    query_get_flows,
+)
 from networkman.enrich.hostname import refresh_hostnames
 from networkman.enrich.vendor import download_manuf, load_vendor_table, lookup_vendor
 
 from .schemas import (
     CaptureRunSchema,
     CaptureStartRequest,
+    DeviceActivitySchema,
     DeviceNameUpdate,
     DeviceSchema,
     FlowRowSchema,
@@ -368,6 +374,41 @@ def get_devices(
     """
     device_records: list[Device] = query_get_devices(session, mac=mac)
     return {"devices": [_device_schema(record) for record in device_records]}
+
+
+@app.get("/devices/{mac}/activity")
+def get_device_activity(
+    mac: str,
+    session: Annotated[Session, Depends(get_session)],
+    start: AwareDatetime | None = None,
+    end: AwareDatetime | None = None,
+) -> DeviceActivitySchema:
+    """Return a device with its top domains, apps and processes.
+
+    Args:
+        mac: Device MAC address.
+        session: Request-scoped database session.
+        start: Inclusive lower bound for the first-seen timestamp of flows.
+        end: Exclusive upper bound for the first-seen timestamp of flows.
+
+    Returns:
+        The device and a summary of its flows.
+
+    Raises:
+        HTTPException: If both bounds are set and start is not before end, or if
+            no device has the supplied MAC address.
+    """
+    if start is not None and end is not None and start >= end:
+        raise HTTPException(
+            status_code=422,
+            detail="start must be earlier than end",
+        )
+    device = session.get(Device, mac)
+    if device is None:
+        raise HTTPException(status_code=404, detail="Device not found")
+
+    activity = query_get_device_activity(session, mac, start, end)
+    return DeviceActivitySchema(device=_device_schema(device), **asdict(activity))
 
 
 @app.patch("/devices/{mac}/name")

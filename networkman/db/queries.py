@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import func, or_, select
@@ -70,6 +71,133 @@ def query_get_flows(
     query = query.limit(limit)
     flow_records = session.execute(query).all()
     return [(flow, src_mac, dst_mac) for flow, src_mac, dst_mac in flow_records]
+
+
+@dataclass(frozen=True)
+class TopEntry:
+    """A domain, app or process, with the flows and bytes it accounts for."""
+
+    name: str | None
+    flow_count: int
+    total_bytes: int
+    # Only set for apps: nDPI's category of the app.
+    category: str | None = None
+
+
+@dataclass(frozen=True)
+class DeviceActivity:
+    """What one device did in a time range."""
+
+    flow_count: int
+    total_bytes: int
+    first_seen: datetime | None
+    last_seen: datetime | None
+    top_domains: list[TopEntry]
+    top_apps: list[TopEntry]
+    top_processes: list[TopEntry]
+
+
+def _top_entries(
+    totals: dict[tuple[str | None, str | None], list[int]], limit: int
+) -> list[TopEntry]:
+    """Return the entries with the most bytes, then the most flows."""
+    ranked = sorted(totals.items(), key=lambda item: (-item[1][1], -item[1][0]))
+    return [
+        TopEntry(
+            name=name, category=category, flow_count=flow_count, total_bytes=total_bytes
+        )
+        for (name, category), (flow_count, total_bytes) in ranked[:limit]
+    ]
+
+
+def query_get_device_activity(
+    session: Session,
+    mac: str,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    limit: int = 10,
+) -> DeviceActivity:
+    """Summarise the flows of one device: totals and the top domains, apps and processes.
+
+    A flow belongs to the device when one of its endpoint IPs was owned by the
+    device when the flow was first observed, as in ``query_get_flows``. Domains only
+    count flows the device started to an internet address, so DNS lookups and local
+    service names do not count twice. Processes are only known for flows of the
+    capturing machine.
+
+    Args:
+        session: Database session.
+        mac: Device MAC address.
+        start: Inclusive lower bound for the first-seen timestamp.
+        end: Exclusive upper bound for the first-seen timestamp.
+        limit: Maximum number of domains, apps and processes each.
+
+    Returns:
+        The device's activity, with each top list sorted by bytes.
+    """
+    src_device_mac = _device_mac_at_flow_start(Flow.src_ip)
+    dst_device_mac = _device_mac_at_flow_start(Flow.dst_ip)
+    device_ips = select(DeviceAddress.ip_address).where(
+        DeviceAddress.mac_address == mac
+    )
+    query = (
+        select(
+            Flow.first_seen,
+            Flow.last_seen,
+            Flow.bidirectional_bytes,
+            Flow.requested_server_name,
+            Flow.application_name,
+            Flow.application_category_name,
+            Flow.system_process_name,
+            (src_device_mac == mac).label("device_is_src"),
+            Address.scope.label("dst_scope"),
+        )
+        .join(Address, Address.ip_address == Flow.dst_ip)
+        # The IP check is cheap, so the per-flow owner lookups only run on its matches.
+        .where(or_(Flow.src_ip.in_(device_ips), Flow.dst_ip.in_(device_ips)))
+        .where(or_(src_device_mac == mac, dst_device_mac == mac))
+    )
+    if start is not None:
+        query = query.where(Flow.first_seen >= start)
+    if end is not None:
+        query = query.where(Flow.first_seen < end)
+
+    # Per key: [flow count, bytes].
+    domains: dict[tuple[str | None, str | None], list[int]] = {}
+    apps: dict[tuple[str | None, str | None], list[int]] = {}
+    processes: dict[tuple[str | None, str | None], list[int]] = {}
+    flow_count = 0
+    total_bytes = 0
+    first_seen: datetime | None = None
+    last_seen: datetime | None = None
+    for row in session.execute(query):
+        flow_count += 1
+        total_bytes += row.bidirectional_bytes
+        first_seen = min(first_seen or row.first_seen, row.first_seen)
+        last_seen = max(last_seen or row.last_seen, row.last_seen)
+        keys = [(apps, (row.application_name, row.application_category_name))]
+        if (
+            row.device_is_src
+            and row.requested_server_name
+            and row.dst_scope == "remote"
+        ):
+            keys.append((domains, (row.requested_server_name, None)))
+        if row.system_process_name:
+            keys.append((processes, (row.system_process_name, None)))
+        for totals, key in keys:
+            counts = totals.setdefault(key, [0, 0])
+            counts[0] += 1
+            counts[1] += row.bidirectional_bytes
+
+    return DeviceActivity(
+        flow_count=flow_count,
+        total_bytes=total_bytes,
+        first_seen=first_seen,
+        last_seen=last_seen,
+        top_domains=_top_entries(domains, limit),
+        top_apps=_top_entries(apps, limit),
+        top_processes=_top_entries(processes, limit),
+    )
 
 
 def query_get_devices(session: Session, mac: str | None = None) -> list[Device]:

@@ -1,13 +1,14 @@
 import unittest
 from datetime import UTC, datetime, timedelta
 
+from fastapi import HTTPException
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from networkman.backend.main import get_flows, get_flows_activity
+from networkman.backend.main import get_device_activity, get_flows, get_flows_activity
 from networkman.db.models import Address, Base, CaptureRun, Device, DeviceAddress, Flow
-from networkman.db.queries import query_get_flows
+from networkman.db.queries import TopEntry, query_get_device_activity, query_get_flows
 
 
 class QueryGetFlowsTests(unittest.TestCase):
@@ -251,6 +252,104 @@ class QueryGetFlowsTests(unittest.TestCase):
         self.assertEqual(filtered_row.local_device_mac, "bb")
         self.assertEqual(filtered_row.local_device_name, "Server")
         self.assertEqual(filtered_row.remote_ip, "192.168.1.10")
+
+    def test_device_activity_ranks_domains_apps_and_processes(self) -> None:
+        self.session.add_all(
+            [
+                self._activity_flow(
+                    3, "203.0.113.5", "video.example", ("YouTube", "Media"), "firefox"
+                ),
+                self._activity_flow(
+                    4, "203.0.113.5", "example.org", ("TLS", "Web"), "firefox"
+                ),
+                self._activity_flow(
+                    5, "203.0.113.5", "example.org", ("TLS", "Web"), "curl"
+                ),
+                # A LAN destination: not an internet domain.
+                self._activity_flow(
+                    6, "192.168.1.20", "printer.local", ("HTTP", "Web"), None
+                ),
+                # Started by the remote side: the device did not ask for the name.
+                self._activity_flow(
+                    7,
+                    "192.168.1.10",
+                    "inbound.example",
+                    ("TLS", "Web"),
+                    None,
+                    src_ip="203.0.113.5",
+                ),
+            ]
+        )
+        self.session.commit()
+
+        activity = query_get_device_activity(self.session, "aa")
+
+        self.assertEqual(activity.flow_count, 6)
+        self.assertEqual(activity.total_bytes, 120 + 300 + 400 + 500 + 600 + 700)
+        self.assertEqual(activity.first_seen, self.start + timedelta(minutes=10))
+        self.assertEqual(
+            activity.last_seen, self.start + timedelta(minutes=47, seconds=30)
+        )
+        self.assertEqual(
+            activity.top_domains,
+            [TopEntry("example.org", 2, 900), TopEntry("video.example", 1, 300)],
+        )
+        self.assertEqual(
+            activity.top_apps,
+            [
+                TopEntry("TLS", 3, 1600, "Web"),
+                TopEntry("HTTP", 1, 600, "Web"),
+                TopEntry("YouTube", 1, 300, "Media"),
+                TopEntry("Unknown", 1, 120, "Unknown"),
+            ],
+        )
+        self.assertEqual(
+            activity.top_processes,
+            [TopEntry("firefox", 2, 700), TopEntry("curl", 1, 500)],
+        )
+
+        bounded = query_get_device_activity(
+            self.session,
+            "aa",
+            start=self.start + timedelta(minutes=43),
+            end=self.start + timedelta(minutes=45),
+        )
+
+        self.assertEqual(bounded.flow_count, 2)
+        self.assertEqual(
+            bounded.top_domains,
+            [TopEntry("example.org", 1, 400), TopEntry("video.example", 1, 300)],
+        )
+
+    def test_device_activity_of_an_unknown_device_is_not_found(self) -> None:
+        with self.assertRaises(HTTPException) as raised:
+            get_device_activity("zz", self.session)
+
+        self.assertEqual(raised.exception.status_code, 404)
+
+    def _activity_flow(
+        self,
+        nfstream_id: int,
+        dst_ip: str,
+        server_name: str,
+        app: tuple[str, str],
+        process: str | None,
+        src_ip: str = "192.168.1.10",
+    ) -> Flow:
+        """A flow of device aa, 40 minutes in or later, with 100 bytes per id."""
+        flow = self._flow(
+            src_ip,
+            dst_ip,
+            self.start + timedelta(minutes=40 + nfstream_id),
+            src_mac="aa",
+            dst_mac="bb",
+            nfstream_id=nfstream_id,
+        )
+        flow.bidirectional_bytes = 100 * nfstream_id
+        flow.requested_server_name = server_name
+        flow.application_name, flow.application_category_name = app
+        flow.system_process_name = process
+        return flow
 
     def _flow(
         self,

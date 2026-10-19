@@ -1,0 +1,118 @@
+---
+import { formatBytes } from "../format";
+
+export interface TopEntry {
+	name: string | null;
+	category: string | null;
+	flow_count: number;
+	total_bytes: number;
+}
+
+interface Props {
+	title: string;
+	description: string;
+	nameLabel: string;
+	entries: TopEntry[];
+	emptyText: string;
+}
+
+const { title, description, nameLabel, entries, emptyText } = Astro.props;
+---
+
+<section class="top-table">
+	<h2>{title}</h2>
+	<p class="top-table__description">{description}</p>
+	{
+		entries.length === 0 ?
+			<p class="top-table__empty">{emptyText}</p>
+		:	<table>
+				<thead>
+					<tr>
+						<th scope="col">{nameLabel}</th>
+						<th scope="col">Flows</th>
+						<th scope="col">Bytes</th>
+					</tr>
+				</thead>
+				<tbody>
+					{entries.map((entry) => (
+						<tr>
+							<td>
+								{entry.name ?? "Unknown"}
+								{entry.category && (
+									<span class="top-table__category">{entry.category}</span>
+								)}
+							</td>
+							<td>{entry.flow_count}</td>
+							<td>{formatBytes(entry.total_bytes)}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+	}
+</section>
+
+<style>
+	.top-table {
+		padding: 0.9rem;
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+		background: var(--color-bg-header);
+		min-inline-size: 0;
+	}
+
+	h2 {
+		margin-block: 0 0.25rem;
+		font-size: 1.15rem;
+	}
+
+	.top-table__description,
+	.top-table__empty,
+	.top-table__category {
+		color: var(--color-text-muted);
+	}
+
+	.top-table__description {
+		margin-block: 0 0.65rem;
+		font-size: 0.9rem;
+	}
+
+	.top-table__empty {
+		margin: 0;
+	}
+
+	.top-table__category {
+		margin-inline-start: 0.5rem;
+	}
+
+	table {
+		inline-size: 100%;
+		border-collapse: collapse;
+		color: var(--color-text-secondary);
+	}
+
+	th {
+		color: var(--color-text-primary);
+		font-weight: inherit;
+		text-align: start;
+	}
+
+	th,
+	td {
+		padding: 0.2rem 0.4rem;
+		border-block-start: var(--border-size) solid var(--color-border);
+		vertical-align: bottom;
+	}
+
+	th:first-child,
+	td:first-child {
+		padding-inline-start: 0;
+		overflow-wrap: anywhere;
+	}
+
+	/* Flows and bytes stay on one line; the name column takes the rest. */
+	th:not(:first-child),
+	td:not(:first-child) {
+		inline-size: 1%;
+		white-space: nowrap;
+	}
+</style>

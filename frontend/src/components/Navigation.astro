@@ -20,11 +20,15 @@ const navItems = [
 		<ul id="menu" role="list">
 			{
 				navItems.map((navItem) => {
-					const isActive = currentPath === navItem.endpoint;
+					// A device's own page sits under Devices.
+					const current =
+						currentPath === navItem.endpoint ? "page"
+						: currentPath.startsWith(`${navItem.endpoint}/`) ? "true"
+						: undefined;
 
 					return (
 						<li>
-							<a href={navItem.endpoint} aria-current={isActive ? "page" : undefined}>
+							<a href={navItem.endpoint} aria-current={current}>
 								{navItem.text}
 							</a>
 						</li>
@@ -93,9 +97,9 @@ const navItems = [
 			visibility: hidden;
 		}
 
-		/* Show square brackets for the active page */
-		&[aria-current="page"]::before,
-		&[aria-current="page"]::after {
+		/* Show square brackets for the active page or section */
+		&[aria-current]::before,
+		&[aria-current]::after {
 			visibility: visible;
 		}
 	}

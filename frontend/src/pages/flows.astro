@@ -6,6 +6,7 @@ import Table, { type Column } from "../components/Table.astro";
 import Button from "../components/Button.astro";
 import DateRangeInput from "../components/DateRangeInput.astro";
 import { Drawer } from "accessible-astro-components";
+import { dateRangeQuery } from "../dateRange";
 
 const pageTitle = "Flows";
 
@@ -24,7 +25,7 @@ const columns: Column[] = [
 		title: "The device on your network",
 		fallbackKeys: ["local_device_hostname", "local_device_mac", "local_ip"],
 		linkKey: "local_device_mac",
-		linkHref: "/devices?mac=",
+		linkHref: "/devices/",
 	},
 	{
 		key: "remote_server_name",
@@ -55,26 +56,16 @@ const columns: Column[] = [
 	},
 ];
 
-// The form sends calendar days in the server's time zone, the same zone Table.astro
-// displays timestamps in. The API wants an inclusive start and exclusive end in UTC.
-// A date-time string without an offset parses as local time.
-const start = Astro.url.searchParams.get("start");
-const end = Astro.url.searchParams.get("end");
 const mac = Astro.url.searchParams.get("mac") ?? "";
-const query: Record<string, string> = { mac };
-if (start) query.start = new Date(`${start}T00:00:00`).toISOString();
-if (end) {
-	const endExclusive = new Date(`${end}T00:00:00`);
-	endExclusive.setDate(endExclusive.getDate() + 1);
-	query.end = endExclusive.toISOString();
-}
+const query: Record<string, string> = { mac, ...dateRangeQuery(Astro.url.searchParams) };
 ---
 
 <BaseLayout pageTitle={pageTitle}>
 	{
 		mac && (
 			<p>
-				Flows of device {mac}. <a href="/flows">Show all flows</a>
+				Flows of device <a href={`/devices/${encodeURIComponent(mac)}`}>{mac}</a>.{" "}
+				<a href="/flows">Show all flows</a>
 			</p>
 		)
 	}
