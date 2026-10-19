@@ -27,12 +27,14 @@ export interface Column {
 	// The cell links to `${linkHref}${row[linkKey]}` when row[linkKey] is set.
 	linkKey?: string;
 	linkHref?: string;
+	// The cell can be edited in place, and carries row[editIdKey] for the page's
+	// script to save it with.
+	editIdKey?: string;
 }
 
 interface RowAction {
 	label: string;
 	valueKey: string;
-	nameKey?: string;
 	widthCh?: number;
 	// Put the whole row on the button as JSON, for a details view.
 	includeRow?: boolean;
@@ -140,7 +142,17 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 									numeric={numeric}
 									sortValue={numeric && value !== null ? Number(value) : undefined}
 								>
-									{column.linkKey && column.linkHref && row[column.linkKey] ?
+									{column.editIdKey ?
+										<span
+											class="site-table__editable"
+											contenteditable="plaintext-only"
+											role="textbox"
+											spellcheck="false"
+											aria-label={`${column.label} of ${String(row[column.editIdKey])}`}
+											data-edit-id={String(row[column.editIdKey] ?? "")}
+											data-edit-value={formatCell(value, column.format)}
+										>{formatCell(value, column.format)}</span>
+									: column.linkKey && column.linkHref && row[column.linkKey] ?
 										<a
 											href={`${column.linkHref}${encodeURIComponent(String(row[column.linkKey]))}`}
 										>
@@ -157,9 +169,6 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 									class="site-table__row-action"
 									data-table-row-action
 									data-row-action-value={String(row[rowAction.valueKey] ?? "")}
-									data-row-action-name={
-										rowAction.nameKey ? String(row[rowAction.nameKey] ?? "") : undefined
-									}
 									data-row-json={rowAction.includeRow ? JSON.stringify(row) : undefined}
 									aria-label={`${rowAction.label} for ${String(row[rowAction.valueKey] ?? "record")}`}
 								>
@@ -294,6 +303,25 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 	:global(.site-table__row-action:focus-visible) {
 		background: var(--color-text-primary);
 		color: var(--color-bg);
+	}
+
+	/* Looks like text until focused, so it reads like the other cells. */
+	:global(.site-table__editable) {
+		display: block;
+		min-block-size: 1lh;
+		border-radius: 2px;
+		cursor: text;
+	}
+
+	:global(.site-table__editable:empty:not(:focus)::before) {
+		content: "...";
+		color: var(--color-text-muted);
+	}
+
+	:global(.site-table__editable:focus) {
+		outline: var(--border-size) solid var(--color-interactive-feedback);
+		background: var(--color-bg);
+		color: var(--color-text-primary);
 	}
 
 	/* One list item per line. */

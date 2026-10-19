@@ -3,53 +3,10 @@ export const prerender = false;
 
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Table, { type Column } from "../components/Table.astro";
-import Button from "../components/Button.astro";
-import { Drawer } from "accessible-astro-components";
 
 const pageTitle = "Devices";
 const mac = Astro.url.searchParams.get("mac") ?? "";
 const query: Record<string, string> = { mac };
-let formError = "";
-let formMac = "";
-let formName = "";
-
-if (Astro.request.method === "POST") {
-	try {
-		const formData = await Astro.request.formData();
-		const macValue = formData.get("mac");
-		const nameValue = formData.get("name");
-		formMac = typeof macValue === "string" ? macValue : "";
-		formName = typeof nameValue === "string" ? nameValue : "";
-
-		if (!formMac || typeof nameValue !== "string") {
-			formError = "The device name form was invalid. Please try again.";
-		} else if (formName.length > 80) {
-			formError = "Device names must be 80 characters or fewer.";
-		} else {
-			const response = await fetch(
-				`http://127.0.0.1:8000/devices/${encodeURIComponent(formMac)}/name`,
-				{
-					method: "PATCH",
-					headers: { "content-type": "application/json" },
-					body: JSON.stringify({ name: formName.trim() || null }),
-				}
-			);
-
-			if (response.ok) {
-				const returnUrl = mac ? `/devices?mac=${encodeURIComponent(mac)}` : "/devices";
-				return Astro.redirect(returnUrl, 303);
-			}
-			formError =
-				response.status === 404 ?
-					"That device was not found."
-				:	"Unable to save the device name.";
-		}
-	} catch (error) {
-		if (error instanceof Error)
-			console.error("Unable to save device name", error.message);
-		formError = "Unable to save the device name. Please try again.";
-	}
-}
 
 const columns: Column[] = [
 	{
@@ -60,7 +17,13 @@ const columns: Column[] = [
 		linkKey: "mac_address",
 		linkHref: "/devices/",
 	},
-	{ key: "name", label: "Name", widthCh: 24 },
+	{
+		key: "name",
+		label: "Name",
+		widthCh: 24,
+		title: "Click a name to change it. Enter or clicking away saves it, Escape cancels",
+		editIdKey: "mac_address",
+	},
 	{
 		key: "hostname",
 		label: "Hostname",
@@ -87,103 +50,102 @@ const columns: Column[] = [
 		title: "Newest first",
 		format: "lines",
 	},
-	{ key: "first_seen", label: "First seen", widthCh: 21, format: "timestamp" },
-	{ key: "last_seen", label: "Last seen", widthCh: 21, format: "timestamp" },
 ];
 ---
 
 <BaseLayout pageTitle={pageTitle}>
-	<div class="devices-page">
-		<Table
-			server:defer
-			endpoint="/devices"
-			responseKey="devices"
-			caption="Devices"
-			columns={columns}
-			query={query}
-			rowAction={{ label: "Edit name", valueKey: "mac_address", nameKey: "name" }}
-		/>
-		<button
-			id="device-name-drawer-trigger"
-			type="button"
-			hidden
-			data-open-on-load={formError ? "true" : undefined}
-		>
-			Open device name editor
-		</button>
-		<Drawer
-			triggerId="device-name-drawer-trigger"
-			title="Edit device name"
-			closeText="Close device name editor"
-			class="device-name-drawer"
-		>
-			<p id="device-name-target" aria-live="polite">
-				{
-					formError && formMac ?
-						`Editing ${formMac}`
-					:	"Choose a device to edit its name."
-				}
-			</p>
-			<form method="post">
-				<input id="device-name-mac" type="hidden" name="mac" value={formMac} />
-				<label for="device-name-input">Device name</label>
-				<input
-					id="device-name-input"
-					type="text"
-					name="name"
-					maxlength="80"
-					value={formName}
-					autocomplete="off"
-				/>
-				<p>Leave blank to remove the alias.</p>
-				{formError && <p role="alert">{formError}</p>}
-				<Button buttonText="Save name" type="submit" />
-			</form>
-		</Drawer>
-	</div>
+	<Table
+		server:defer
+		endpoint="/devices"
+		responseKey="devices"
+		caption="Devices"
+		columns={columns}
+		query={query}
+	/>
+	<p id="device-name-status" class="device-name-status" role="status"></p>
 </BaseLayout>
 
 <script>
-	const drawerTrigger = document.querySelector<HTMLButtonElement>(
-		"#device-name-drawer-trigger"
-	);
-	const deviceMacInput = document.querySelector<HTMLInputElement>("#device-name-mac");
-	const deviceNameInput =
-		document.querySelector<HTMLInputElement>("#device-name-input");
-	const deviceTarget = document.querySelector<HTMLElement>("#device-name-target");
-	const drawer = document.querySelector<HTMLDialogElement>(".device-name-drawer");
-	let lastTrigger: HTMLButtonElement | null = null;
+	const MAX_NAME_LENGTH = 80;
 
-	document.addEventListener("click", (event) => {
-		const target = event.target;
-		if (!(target instanceof Element)) return;
+	interface SavedDevice {
+		name: string | null;
+	}
 
-		const action = target.closest<HTMLButtonElement>("[data-table-row-action]");
-		const selectedMac = action?.dataset.rowActionValue;
-		if (
-			!action ||
-			!selectedMac ||
-			!drawerTrigger ||
-			!deviceMacInput ||
-			!deviceNameInput
-		)
+	const status = document.querySelector<HTMLElement>("#device-name-status");
+
+	function nameField(target: EventTarget | null): HTMLElement | null {
+		return target instanceof Element ?
+				target.closest<HTMLElement>("[data-edit-id]")
+			:	null;
+	}
+
+	function showStatus(message: string): void {
+		if (status) status.textContent = message;
+	}
+
+	async function saveName(field: HTMLElement): Promise<void> {
+		const mac = field.dataset.editId;
+		const previousName = field.dataset.editValue ?? "";
+		// Pasted text can bring line breaks along.
+		const name = (field.textContent ?? "").replace(/\s+/g, " ").trim();
+		if (!mac) return;
+		if (name === previousName) {
+			field.textContent = previousName;
 			return;
+		}
+		if (name.length > MAX_NAME_LENGTH) {
+			field.textContent = previousName;
+			showStatus(`Device names must be ${MAX_NAME_LENGTH} characters or fewer.`);
+			return;
+		}
 
-		lastTrigger = action;
-		deviceMacInput.value = selectedMac;
-		deviceNameInput.value = action.dataset.rowActionName ?? "";
-		if (deviceTarget) deviceTarget.textContent = `Editing ${selectedMac}`;
-		drawerTrigger.click();
+		field.textContent = name;
+		const response = await fetch(`/api/devices/${encodeURIComponent(mac)}/name`, {
+			method: "PATCH",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ name: name || null }),
+		}).catch((error: unknown) => {
+			// fetch rejects with a TypeError when the server cannot be reached.
+			if (error instanceof TypeError) return null;
+			throw error;
+		});
+		// Leave the text alone when someone is typing in the field again.
+		const isEditing = document.activeElement === field;
+		if (!response?.ok) {
+			if (!isEditing) field.textContent = previousName;
+			showStatus(`Unable to save the name of ${mac}.`);
+			return;
+		}
+
+		const device = (await response.json()) as SavedDevice;
+		field.dataset.editValue = device.name ?? "";
+		if (!isEditing) field.textContent = device.name ?? "";
+		showStatus(device.name ? `Saved ${device.name}.` : `Removed the name of ${mac}.`);
+	}
+
+	document.addEventListener("keydown", (event) => {
+		const field = nameField(event.target);
+		if (!field) return;
+		if (event.key === "Enter") {
+			event.preventDefault();
+			field.blur();
+		} else if (event.key === "Escape") {
+			field.textContent = field.dataset.editValue ?? "";
+			field.blur();
+		}
 	});
 
-	drawer?.addEventListener("close", () => lastTrigger?.focus());
-
-	if (drawerTrigger && drawerTrigger.dataset.openOnLoad === "true") {
-		const openDrawer = (): void => drawerTrigger.click();
-		if (document.readyState === "complete") {
-			requestAnimationFrame(openDrawer);
-		} else {
-			window.addEventListener("load", openDrawer, { once: true });
-		}
-	}
+	// Enter and Escape blur the field too, so saving happens here only.
+	document.addEventListener("focusout", (event) => {
+		const field = nameField(event.target);
+		if (field) void saveName(field);
+	});
 </script>
+
+<style>
+	.device-name-status {
+		min-block-size: 1lh;
+		color: var(--color-text-muted);
+	}
+</style>
