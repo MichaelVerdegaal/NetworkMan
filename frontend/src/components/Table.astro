@@ -232,6 +232,16 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 		min-block-size: 0;
 	}
 
+	/* Numeric columns sort as numbers, but read like the other columns. */
+	:global(.site-table .data-table__column--numeric),
+	:global(.site-table .data-table__cell--numeric) {
+		text-align: start;
+	}
+
+	:global(.site-table .data-table__column--numeric .data-table__sort) {
+		justify-content: flex-start;
+	}
+
 	/* The package pads and middle-aligns the action cell; match the other cells. */
 	:global(.site-table .data-table__actions) {
 		text-align: start;
