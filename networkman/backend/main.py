@@ -323,6 +323,7 @@ def get_flows(
             )
         local_device = src_device if local_is_src else dst_device
         remote_device = dst_device if local_is_src else src_device
+        remote_mac = dst_mac if local_is_src else src_mac
         flow_rows.append(
             FlowRowSchema.model_validate(
                 {
@@ -338,12 +339,16 @@ def get_flows(
                     "local_device_name": local_device and local_device.name,
                     "local_device_hostname": local_device and local_device.hostname,
                     "remote_ip": flow.dst_ip if local_is_src else flow.src_ip,
+                    "remote_device_mac": remote_mac,
                     "remote_device_name": remote_device and remote_device.name,
                     "remote_device_hostname": remote_device and remote_device.hostname,
                     # The source asked for this name, so it only names the remote
-                    # side when the local side is the source.
+                    # side when the local side is the source. A LAN device is named
+                    # as itself, for example the router that answers DNS lookups.
                     "remote_server_name": (
-                        flow.requested_server_name if local_is_src else None
+                        flow.requested_server_name
+                        if local_is_src and remote_mac is None
+                        else None
                     ),
                 }
             )

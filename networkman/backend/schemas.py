@@ -47,7 +47,8 @@ class FlowRowSchema(FlowSchema):
 
     The local side is the LAN endpoint, or the device the flows are filtered on,
     and the remote side the other one. When both endpoints are on the LAN, the
-    local side is the source.
+    local side is the source. ``remote_server_name`` is the domain the local side
+    asked for, unless the remote side is a LAN device.
     """
 
     src_device_mac: str | None = None
@@ -61,6 +62,7 @@ class FlowRowSchema(FlowSchema):
     local_device_name: str | None = None
     local_device_hostname: str | None = None
     remote_ip: str
+    remote_device_mac: str | None = None
     remote_device_name: str | None = None
     remote_device_hostname: str | None = None
     remote_server_name: str | None = None

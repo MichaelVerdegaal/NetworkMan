@@ -189,6 +189,8 @@ class QueryGetFlowsTests(unittest.TestCase):
             ],
         )
         self.assertEqual(rows[2].src_device_name, "Desktop")
+        # An internet endpoint is not a device.
+        self.assertEqual([row.remote_device_mac for row in rows], [None, None, None])
 
     def test_get_flows_shows_the_requested_name_only_for_local_requests(
         self,
@@ -228,23 +230,26 @@ class QueryGetFlowsTests(unittest.TestCase):
 
     def test_get_flows_names_a_remote_lan_device(self) -> None:
         self.session.get_one(Device, "bb").name = "Server"
-        self.session.add(
-            self._flow(
-                "192.168.1.10",
-                "192.168.1.20",
-                self.start + timedelta(minutes=40),
-                src_mac="aa",
-                dst_mac="bb",
-                nfstream_id=3,
-            )
+        lan_flow = self._flow(
+            "192.168.1.10",
+            "192.168.1.20",
+            self.start + timedelta(minutes=40),
+            src_mac="aa",
+            dst_mac="bb",
+            nfstream_id=3,
         )
+        lan_flow.requested_server_name = "example.org"
+        self.session.add(lan_flow)
         self.session.commit()
 
         row = get_flows(self.session)["flows"][0]
 
         self.assertEqual(row.local_device_mac, "aa")
         self.assertEqual(row.remote_ip, "192.168.1.20")
+        self.assertEqual(row.remote_device_mac, "bb")
         self.assertEqual(row.remote_device_name, "Server")
+        # The device is named as itself, not by the name the local side asked for.
+        self.assertIsNone(row.remote_server_name)
 
         # Filtered on the destination device, that device becomes the local side.
         filtered_row = get_flows(self.session, mac="bb")["flows"][0]
@@ -252,6 +257,7 @@ class QueryGetFlowsTests(unittest.TestCase):
         self.assertEqual(filtered_row.local_device_mac, "bb")
         self.assertEqual(filtered_row.local_device_name, "Server")
         self.assertEqual(filtered_row.remote_ip, "192.168.1.10")
+        self.assertEqual(filtered_row.remote_device_mac, "aa")
 
     def test_device_activity_ranks_domains_apps_and_processes(self) -> None:
         self.session.add_all(

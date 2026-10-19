@@ -31,8 +31,10 @@ const columns: Column[] = [
 		key: "remote_server_name",
 		label: "Remote",
 		widthCh: 32,
-		title: "Domain the device asked for, else the other side's name, hostname or IP",
+		title: "A device on your network, else the domain the device asked for, else the IP",
 		fallbackKeys: ["remote_device_name", "remote_device_hostname", "remote_ip"],
+		linkKey: "remote_device_mac",
+		linkHref: "/devices/",
 	},
 	{ key: "application_name", label: "App", widthCh: 18, title: "Detected by nDPI" },
 	{
