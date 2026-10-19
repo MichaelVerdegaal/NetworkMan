@@ -17,7 +17,7 @@ engine: Engine = create_engine(
 SessionFactory: sessionmaker[Session] = sessionmaker(bind=engine)
 
 # SQLite's user_version: the last one-off data migration in init_db that has run.
-DATA_VERSION: int = 1
+DATA_VERSION: int = 2
 
 # Flow columns where older captures stored NFStream's "" instead of NULL.
 NULLABLE_TEXT_FLOW_COLUMNS: tuple[InstrumentedAttribute[str | None], ...] = (
@@ -104,6 +104,13 @@ def init_db() -> None:
                         ),
                     }
                 )
+            )
+        if data_version < 2:
+            # Older captures stored this confidence name with a typo.
+            connection.execute(
+                update(Flow)
+                .where(Flow.application_confidence == "DEEP_PACKET_NSPECTION")
+                .values(application_confidence="DEEP_PACKET_INSPECTION")
             )
         if data_version < DATA_VERSION:
             connection.exec_driver_sql(f"PRAGMA user_version = {DATA_VERSION}")
