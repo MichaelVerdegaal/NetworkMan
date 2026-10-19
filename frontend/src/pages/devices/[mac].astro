@@ -57,16 +57,26 @@ try {
 		Astro.response.status = 404;
 		loadError = `No device has the MAC address ${mac}.`;
 	} else {
+		Astro.response.status = 502;
 		loadError = "Unable to load this device.";
 	}
 } catch (error) {
+	// fetch rejects with a TypeError when the backend cannot be reached.
+	if (!(error instanceof TypeError)) throw error;
 	console.error("Unable to load the device from the API", error);
+	Astro.response.status = 502;
 	loadError = "Unable to load this device.";
 }
 
 const device = activity?.device;
 const pageTitle = device?.name ?? device?.hostname ?? device?.mac_address ?? "Device";
-const flowsHref = `/flows?mac=${encodeURIComponent(mac)}`;
+// Keep the chosen date range on the way to the flows.
+const flowsQuery = new URLSearchParams({ mac });
+for (const name of ["start", "end"]) {
+	const value = Astro.url.searchParams.get(name);
+	if (value) flowsQuery.set(name, value);
+}
+const flowsHref = `/flows?${flowsQuery}`;
 
 const identity: [string, string][] =
 	device ?

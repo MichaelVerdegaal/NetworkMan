@@ -84,23 +84,17 @@ const columns: Column[] = [
 		if (status) status.textContent = message;
 	}
 
+	// Pasted text can bring line breaks along.
+	function cleanName(text: string): string {
+		return text.replace(/\s+/g, " ").trim();
+	}
+
 	async function saveName(field: HTMLElement): Promise<void> {
 		const mac = field.dataset.editId;
 		const previousName = field.dataset.editValue ?? "";
-		// Pasted text can bring line breaks along.
-		const name = (field.textContent ?? "").replace(/\s+/g, " ").trim();
-		if (!mac) return;
-		if (name === previousName) {
-			field.textContent = previousName;
-			return;
-		}
-		if (name.length > MAX_NAME_LENGTH) {
-			field.textContent = previousName;
-			showStatus(`Device names must be ${MAX_NAME_LENGTH} characters or fewer.`);
-			return;
-		}
+		const name = cleanName(field.textContent ?? "");
+		if (!mac || name === cleanName(previousName)) return;
 
-		field.textContent = name;
 		const response = await fetch(`/api/devices/${encodeURIComponent(mac)}/name`, {
 			method: "PATCH",
 			headers: { "content-type": "application/json" },
@@ -110,42 +104,59 @@ const columns: Column[] = [
 			if (error instanceof TypeError) return null;
 			throw error;
 		});
-		// Leave the text alone when someone is typing in the field again.
-		const isEditing = document.activeElement === field;
+		// Leave the text alone when it changed again during the save.
+		const isUnchanged = cleanName(field.textContent ?? "") === name;
 		if (!response?.ok) {
-			if (!isEditing) field.textContent = previousName;
-			showStatus(`Unable to save the name of ${mac}.`);
+			if (isUnchanged) field.textContent = previousName;
+			showStatus(`Unable to save the name of ${mac}, so it keeps its old name.`);
 			return;
 		}
 
 		const device = (await response.json()) as SavedDevice;
 		field.dataset.editValue = device.name ?? "";
-		if (!isEditing) field.textContent = device.name ?? "";
+		if (isUnchanged) field.textContent = device.name ?? "";
 		showStatus(device.name ? `Saved ${device.name}.` : `Removed the name of ${mac}.`);
 	}
 
+	// Focus stays in the field after Enter and Escape, so a keyboard user keeps
+	// their place in the table.
 	document.addEventListener("keydown", (event) => {
 		const field = nameField(event.target);
 		if (!field) return;
 		if (event.key === "Enter") {
 			event.preventDefault();
-			field.blur();
+			void saveName(field);
 		} else if (event.key === "Escape") {
 			field.textContent = field.dataset.editValue ?? "";
-			field.blur();
 		}
 	});
 
-	// Enter and Escape blur the field too, so saving happens here only.
+	// Stop at the length the backend accepts, also for pasted text.
+	document.addEventListener("input", (event) => {
+		const field = nameField(event.target);
+		if (!field || (field.textContent ?? "").length <= MAX_NAME_LENGTH) return;
+		field.textContent = (field.textContent ?? "").slice(0, MAX_NAME_LENGTH);
+		window.getSelection()?.selectAllChildren(field);
+		window.getSelection()?.collapseToEnd();
+		showStatus(`Device names can be at most ${MAX_NAME_LENGTH} characters.`);
+	});
+
 	document.addEventListener("focusout", (event) => {
 		const field = nameField(event.target);
-		if (field) void saveName(field);
+		// Switching to another window also fires focusout, but the field keeps focus.
+		if (field && document.activeElement !== field) void saveName(field);
 	});
 </script>
 
 <style>
+	/* Stays in view while the table scrolls, next to the name being saved. */
 	.device-name-status {
+		position: sticky;
+		inset-block-end: 0;
 		min-block-size: 1lh;
+		margin: 0;
+		padding-block: 0.5rem;
+		background: var(--color-bg);
 		color: var(--color-text-muted);
 	}
 </style>
