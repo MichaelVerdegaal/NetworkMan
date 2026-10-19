@@ -39,6 +39,33 @@ def is_group_address(address: IPv4Address | IPv6Address) -> bool:
     )
 
 
+def is_lan_hostname_lookup(flow: NFlow) -> bool:
+    """Return whether a flow is a reverse DNS lookup of a LAN IPv4 address.
+
+    The backend looks up device hostnames this way every few minutes. Capturing on
+    the desktop, those lookups come from the desktop itself, so they are left out
+    of the stored flows. Another program on the desktop that looks up a LAN
+    address the same way is left out too.
+
+    Args:
+        flow: Expired NFStream flow.
+
+    Returns:
+        True when the flow asks for ``<reversed LAN IPv4>.in-addr.arpa``.
+    """
+    name: str = flow.requested_server_name.lower().removesuffix(".")
+    if not name.endswith(".in-addr.arpa") or not flow.application_name.startswith(
+        "DNS"
+    ):
+        return False
+    octets = name.removesuffix(".in-addr.arpa").split(".")
+    try:
+        address = IPv4Address(".".join(reversed(octets)))
+    except ValueError:
+        return False  # A whole network such as 8.168.192.in-addr.arpa.
+    return is_lan_address(address)
+
+
 def note_seen[K](
     seen: dict[K, tuple[datetime, datetime]],
     key: K,
@@ -105,6 +132,7 @@ def write_batch(session: Session, run_id: int, flows: list[NFlow]) -> None:
         run_id: Capture run that produced the flows.
         flows: Expired NFStream flows to store.
     """
+    flows = [flow for flow in flows if not is_lan_hostname_lookup(flow)]
     if not flows:
         return
 

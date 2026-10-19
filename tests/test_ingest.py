@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import patch
 
 from nfstream import NFStreamer
@@ -12,7 +13,12 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from networkman.capture import worker
-from networkman.capture.ingest import confidence_name, finish_run, write_batch
+from networkman.capture.ingest import (
+    confidence_name,
+    finish_run,
+    is_lan_hostname_lookup,
+    write_batch,
+)
 from networkman.constants import FlowApplicationConfidence
 from networkman.db import db
 from networkman.db.db import NULLABLE_TEXT_FLOW_COLUMNS, init_db
@@ -155,6 +161,27 @@ class WriteBatchTests(unittest.TestCase):
             self.assertEqual(saved_run.status, "error")
             self.assertIn("AttributeError", saved_run.error or "")
             self.assertIsNotNone(saved_run.stopped_at)
+
+
+class HostnameLookupTests(unittest.TestCase):
+    def test_recognises_reverse_lookups_of_lan_addresses(self) -> None:
+        def lookup(name: str, application_name: str = "DNS") -> NFlow:
+            return cast(
+                NFlow,
+                SimpleNamespace(
+                    requested_server_name=name, application_name=application_name
+                ),
+            )
+
+        self.assertTrue(is_lan_hostname_lookup(lookup("205.8.168.192.in-addr.arpa")))
+        self.assertTrue(is_lan_hostname_lookup(lookup("10.8.168.192.IN-ADDR.ARPA.")))
+        # An internet address, a whole network, a normal domain and mDNS.
+        self.assertFalse(is_lan_hostname_lookup(lookup("8.8.8.8.in-addr.arpa")))
+        self.assertFalse(is_lan_hostname_lookup(lookup("8.168.192.in-addr.arpa")))
+        self.assertFalse(is_lan_hostname_lookup(lookup("example.org")))
+        self.assertFalse(
+            is_lan_hostname_lookup(lookup("205.8.168.192.in-addr.arpa", "MDNS"))
+        )
 
 
 class InitDbTests(unittest.TestCase):
