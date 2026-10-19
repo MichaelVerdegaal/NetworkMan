@@ -91,6 +91,8 @@ const range = start && end ? `${start}/${end}` : undefined;
 
 		private clearRange(): void {
 			this.calendar.value = "";
+			// Also forget a first day picked without a second one.
+			this.calendar.tentative = "";
 			this.showRange("", "");
 			this.panel.hidePopover();
 		}
