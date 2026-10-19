@@ -8,7 +8,7 @@ import DateRangeInput from "../components/DateRangeInput.astro";
 import MultiSelect, { type Option } from "../components/MultiSelect.astro";
 import { Drawer } from "accessible-astro-components";
 import { BACKEND_URL } from "../backend";
-import { dateRangeDays, dateRangeQuery } from "../dateRange";
+import { dateRangeQuery } from "../dateRange";
 
 interface FlowFilterOptions {
 	categories: string[];
@@ -146,7 +146,7 @@ function toOptions(values: string[], selected: string[]): Option[] {
 				options={IP_VERSION_OPTIONS}
 				selected={selectedIpVersions}
 			/>
-			<DateRangeInput id="date-range-input" {...dateRangeDays(Astro.url.searchParams)} />
+			<DateRangeInput id="date-range-input" />
 			<Button buttonText="Select" type="submit" />
 		</form>
 	</Table>
