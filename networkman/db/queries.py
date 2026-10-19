@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -37,6 +38,9 @@ def query_get_flows(
     end: datetime | None = None,
     limit: int = 100,
     mac: str | None = None,
+    categories: Sequence[str] = (),
+    protocols: Sequence[str] = (),
+    ip_versions: Sequence[int] = (),
 ) -> list[tuple[Flow, str | None, str | None]]:
     """Query Flows table
 
@@ -49,6 +53,9 @@ def query_get_flows(
         limit: Maximum number of records to return.
         mac: Optional device MAC; match flows where either endpoint IP was owned by
             that device when the flow was first observed.
+        categories: nDPI app categories to keep. Empty keeps every category.
+        protocols: Transport protocols to keep, such as ``"TCP"``. Empty keeps all.
+        ip_versions: IP versions to keep, 4 or 6. Empty keeps both.
 
     Returns:
         Flow records with resolved source and destination device MACs. An endpoint
@@ -67,10 +74,45 @@ def query_get_flows(
         query = query.where(Flow.first_seen < end)
     if mac is not None:
         query = query.where(or_(src_device_mac == mac, dst_device_mac == mac))
+    if categories:
+        query = query.where(Flow.application_category_name.in_(categories))
+    if protocols:
+        query = query.where(Flow.protocol.in_(protocols))
+    if ip_versions:
+        query = query.where(Flow.ip_version.in_(ip_versions))
 
     query = query.limit(limit)
     flow_records = session.execute(query).all()
     return [(flow, src_mac, dst_mac) for flow, src_mac, dst_mac in flow_records]
+
+
+@dataclass(frozen=True)
+class FlowFilterOptions:
+    """The app categories and protocols that occur in the flows, sorted by name."""
+
+    categories: list[str]
+    protocols: list[str]
+
+
+def query_get_flow_filter_options(session: Session) -> FlowFilterOptions:
+    """Return the values the Flows page offers as filters.
+
+    Args:
+        session: Database session.
+
+    Returns:
+        Every app category and protocol found in the flows.
+    """
+    categories = session.scalars(
+        select(Flow.application_category_name)
+        .where(Flow.application_category_name.is_not(None))
+        .distinct()
+        .order_by(Flow.application_category_name)
+    ).all()
+    protocols = session.scalars(
+        select(Flow.protocol).distinct().order_by(Flow.protocol)
+    ).all()
+    return FlowFilterOptions(categories=list(categories), protocols=list(protocols))
 
 
 @dataclass(frozen=True)

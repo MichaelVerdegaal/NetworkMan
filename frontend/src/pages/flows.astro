@@ -5,8 +5,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import Table, { type Column } from "../components/Table.astro";
 import Button from "../components/Button.astro";
 import DateRangeInput from "../components/DateRangeInput.astro";
+import MultiSelect, { type Option } from "../components/MultiSelect.astro";
 import { Drawer } from "accessible-astro-components";
+import { BACKEND_URL } from "../backend";
 import { dateRangeDays, dateRangeQuery } from "../dateRange";
+
+interface FlowFilterOptions {
+	categories: string[];
+	protocols: string[];
+}
 
 const pageTitle = "Flows";
 
@@ -65,8 +72,40 @@ const columns: Column[] = [
 	},
 ];
 
-const mac = Astro.url.searchParams.get("mac") ?? "";
-const query: Record<string, string> = { mac, ...dateRangeQuery(Astro.url.searchParams) };
+const IP_VERSION_OPTIONS: Option[] = [
+	{ value: "4", label: "IPv4" },
+	{ value: "6", label: "IPv6" },
+];
+
+const searchParams = Astro.url.searchParams;
+const mac = searchParams.get("mac") ?? "";
+const selectedCategories = searchParams.getAll("category");
+const selectedProtocols = searchParams.getAll("protocol");
+const selectedIpVersions = searchParams.getAll("ip_version");
+const query: Record<string, string | string[]> = {
+	mac,
+	...dateRangeQuery(searchParams),
+	category: selectedCategories,
+	protocol: selectedProtocols,
+	ip_version: selectedIpVersions,
+};
+
+let filterOptions: FlowFilterOptions = { categories: [], protocols: [] };
+try {
+	const response = await fetch(new URL("/flows/filters", BACKEND_URL));
+	if (response.ok) filterOptions = (await response.json()) as FlowFilterOptions;
+} catch (error) {
+	// fetch rejects with a TypeError when the backend cannot be reached.
+	if (!(error instanceof TypeError)) throw error;
+	console.error("Unable to load the flow filters from the API", error);
+}
+
+// A chosen value stays in the list, so it can be unticked again.
+function toOptions(values: string[], selected: string[]): Option[] {
+	return [...values, ...selected.filter((value) => !values.includes(value))].map(
+		(value) => ({ value, label: value })
+	);
+}
 ---
 
 <BaseLayout pageTitle={pageTitle}>
@@ -87,8 +126,26 @@ const query: Record<string, string> = { mac, ...dateRangeQuery(Astro.url.searchP
 		query={query}
 		rowAction={{ label: "Details", valueKey: "id", widthCh: 9, includeRow: true }}
 	>
-		<form method="get" class="flows-date-filter" slot="filter">
+		<form method="get" class="flows-filter" slot="filter">
 			{mac && <input type="hidden" name="mac" value={mac} />}
+			<MultiSelect
+				name="category"
+				label="Category"
+				options={toOptions(filterOptions.categories, selectedCategories)}
+				selected={selectedCategories}
+			/>
+			<MultiSelect
+				name="protocol"
+				label="Protocol"
+				options={toOptions(filterOptions.protocols, selectedProtocols)}
+				selected={selectedProtocols}
+			/>
+			<MultiSelect
+				name="ip_version"
+				label="IP version"
+				options={IP_VERSION_OPTIONS}
+				selected={selectedIpVersions}
+			/>
 			<DateRangeInput id="date-range-input" {...dateRangeDays(Astro.url.searchParams)} />
 			<Button buttonText="Select" type="submit" />
 		</form>
@@ -236,8 +293,9 @@ const query: Record<string, string> = { mac, ...dateRangeQuery(Astro.url.searchP
 </script>
 
 <style>
-	.flows-date-filter {
+	.flows-filter {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5rem;
 		margin: 0;

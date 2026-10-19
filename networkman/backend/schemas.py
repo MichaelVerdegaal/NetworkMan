@@ -66,6 +66,13 @@ class FlowRowSchema(FlowSchema):
     remote_device_hostname: str | None = None
 
 
+class FlowFilterOptionsSchema(BaseModel):
+    """The app categories and protocols that occur in the flows, sorted by name."""
+
+    categories: list[str]
+    protocols: list[str]
+
+
 class CaptureRunSchema(BaseModel):
     """Public capture-run details, excluding process and streamer settings."""
 

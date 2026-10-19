@@ -42,3 +42,10 @@ export function formatDuration(milliseconds: number): string {
 	if (totalMinutes < 60) return `${totalMinutes} min ${totalSeconds % 60} s`;
 	return `${Math.floor(totalMinutes / 60)} h ${totalMinutes % 60} min`;
 }
+
+// "Category", "Category: Web" or "Category: Web +2".
+export function formatSelection(label: string, selectedLabels: string[]): string {
+	const [first, ...rest] = selectedLabels;
+	if (first === undefined) return label;
+	return rest.length === 0 ? `${label}: ${first}` : `${label}: ${first} +${rest.length}`;
+}

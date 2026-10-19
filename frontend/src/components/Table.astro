@@ -46,7 +46,8 @@ interface Props {
 	responseKey: string;
 	columns: Column[];
 	caption: string;
-	query?: Record<string, string>;
+	// A list sends the parameter once per value.
+	query?: Record<string, string | string[]>;
 	rowAction?: RowAction;
 }
 
@@ -76,7 +77,9 @@ let rows: Record<string, unknown>[] = [];
 try {
 	const apiUrl = new URL(endpoint, BACKEND_URL);
 	for (const [name, value] of Object.entries(query)) {
-		if (value) apiUrl.searchParams.set(name, value);
+		for (const item of [value].flat()) {
+			if (item) apiUrl.searchParams.append(name, item);
+		}
 	}
 
 	const response = await fetch(apiUrl);

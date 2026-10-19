@@ -1,0 +1,233 @@
+---
+import { formatSelection } from "../format";
+
+export interface Option {
+	value: string;
+	label: string;
+}
+
+interface Props {
+	// Each ticked option is sent with the form as name=value.
+	name: string;
+	label: string;
+	options: Option[];
+	selected: string[];
+}
+
+const { name, label, options, selected } = Astro.props;
+// Popover IDs and anchor names must be unique per instance.
+const uid = `multi-select-${crypto.randomUUID().slice(0, 8)}`;
+const selectedLabels = options
+	.filter((option) => selected.includes(option.value))
+	.map((option) => option.label);
+---
+
+<multi-select class="multiSelect" data-label={label} style={`anchor-name: --${uid}`}>
+	<button
+		type="button"
+		class="toggle"
+		popovertarget={uid}
+		data-active={selectedLabels.length > 0 ? "" : undefined}
+	>
+		<span class="summary">{formatSelection(label, selectedLabels)}</span>
+		<!-- Chevron icon -->
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<path d="m6 9 6 6 6-6"></path>
+		</svg>
+	</button>
+
+	<div id={uid} class="panel" popover style={`position-anchor: --${uid}`}>
+		<fieldset>
+			<legend class="visuallyHidden">{label}</legend>
+			{
+				options.length === 0 ?
+					<p class="empty">Nothing to choose yet.</p>
+				:	options.map((option) => (
+						<label class="option">
+							<input
+								type="checkbox"
+								name={name}
+								value={option.value}
+								data-label={option.label}
+								checked={selected.includes(option.value)}
+							/>
+							{option.label}
+						</label>
+					))
+			}
+		</fieldset>
+		<button type="button" class="clear" hidden={selectedLabels.length === 0}>Clear</button>
+	</div>
+</multi-select>
+
+<script>
+	import { formatSelection } from "../format";
+
+	class MultiSelect extends HTMLElement {
+		private toggle!: HTMLButtonElement;
+		private summary!: HTMLElement;
+		private clearButton!: HTMLButtonElement;
+		private checkboxes!: HTMLInputElement[];
+
+		connectedCallback(): void {
+			this.toggle = this.querySelector(".toggle")!;
+			this.summary = this.querySelector(".summary")!;
+			this.clearButton = this.querySelector(".clear")!;
+			this.checkboxes = [
+				...this.querySelectorAll<HTMLInputElement>("input[type=checkbox]"),
+			];
+
+			this.addEventListener("change", () => this.showSelection());
+			this.clearButton.addEventListener("click", () => {
+				for (const checkbox of this.checkboxes) checkbox.checked = false;
+				this.showSelection();
+				// The Clear button hides, so keep focus in the list.
+				this.checkboxes[0]?.focus();
+			});
+		}
+
+		private showSelection(): void {
+			const labels = this.checkboxes
+				.filter((checkbox) => checkbox.checked)
+				.map((checkbox) => checkbox.dataset.label ?? checkbox.value);
+			this.summary.textContent = formatSelection(this.dataset.label ?? "", labels);
+			this.toggle.toggleAttribute("data-active", labels.length > 0);
+			this.clearButton.hidden = labels.length === 0;
+		}
+	}
+
+	customElements.define("multi-select", MultiSelect);
+</script>
+
+<style>
+	.multiSelect {
+		display: inline-flex;
+	}
+
+	.toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.5rem;
+		background-color: var(--color-fg);
+		color: var(--color-text-secondary);
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+		font: inherit;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	/* A chosen filter stands out from the unused ones. */
+	.toggle[data-active] {
+		color: var(--color-text-primary);
+		border-color: var(--color-text-secondary);
+	}
+
+	.toggle:hover,
+	.toggle:focus-visible,
+	.multiSelect:has(.panel:popover-open) .toggle {
+		background-color: var(--color-text-primary);
+		color: var(--color-bg);
+		border-color: var(--color-text-primary);
+	}
+
+	.toggle:active {
+		transform: scale(0.99);
+	}
+
+	.toggle svg {
+		width: 1.1rem;
+		height: 1.1rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.75;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.panel {
+		inset: auto;
+		margin: 0.35rem 0 0;
+		padding: 0.5rem;
+		min-inline-size: anchor-size(inline);
+		max-block-size: min(22rem, 70vh);
+		overflow-y: auto;
+		position-area: block-end span-inline-end;
+		position-try-fallbacks: flip-block, flip-inline;
+		background-color: var(--color-fg);
+		color: var(--color-text-secondary);
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+	}
+
+	fieldset {
+		display: grid;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	.visuallyHidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.option {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		padding: 0.3rem 0.5rem;
+		border-radius: calc(var(--border-radius) - 4px);
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.option:hover,
+	.option:has(:focus-visible) {
+		background-color: color-mix(in oklch, var(--color-fg) 78%, var(--color-text-primary));
+		color: var(--color-text-primary);
+	}
+
+	.option input {
+		margin: 0;
+		accent-color: var(--color-text-primary);
+	}
+
+	/* The row shows the focus, so the box needs no outline of its own. */
+	.option input:focus-visible {
+		outline: none;
+	}
+
+	.empty {
+		margin: 0.3rem 0.5rem;
+		color: var(--color-text-muted);
+	}
+
+	.clear {
+		display: block;
+		margin-inline-start: auto;
+		margin-block-start: 0.5rem;
+		padding: 0.35rem 0.6rem;
+		background-color: var(--color-fg);
+		color: var(--color-text-secondary);
+		border: var(--border-size) solid var(--color-border);
+		border-radius: var(--border-radius);
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.clear[hidden] {
+		display: none;
+	}
+
+	.clear:hover,
+	.clear:focus-visible {
+		background-color: var(--color-text-primary);
+		color: var(--color-bg);
+	}
+</style>

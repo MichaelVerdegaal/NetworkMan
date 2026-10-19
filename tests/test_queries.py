@@ -2,11 +2,16 @@ import unittest
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from networkman.backend.main import get_device_activity, get_flows, get_flows_activity
+from networkman.backend.main import (
+    get_device_activity,
+    get_flow_filter_options,
+    get_flows,
+    get_flows_activity,
+)
 from networkman.db.models import Address, Base, CaptureRun, Device, DeviceAddress, Flow
 from networkman.db.queries import TopEntry, query_get_device_activity, query_get_flows
 
@@ -114,6 +119,38 @@ class QueryGetFlowsTests(unittest.TestCase):
 
         self.assertEqual(len(flows), 1)
         self.assertEqual(flows[0][0].dst_ip, "192.168.1.20")
+
+    def test_filters_keep_matching_categories_protocols_and_ip_versions(
+        self,
+    ) -> None:
+        self._set_kinds(("Web", "TCP", 4), ("Network", "UDP", 4), ("Web", "UDP", 6))
+
+        def nfstream_ids(**filters: list[str] | list[int]) -> list[int]:
+            return [
+                flow.nfstream_id
+                for flow, _, _ in query_get_flows(self.session, **filters)
+            ]
+
+        self.assertEqual(nfstream_ids(), [2, 1, 0])
+        self.assertEqual(nfstream_ids(categories=["Web"]), [2, 0])
+        self.assertEqual(nfstream_ids(categories=["Web", "Network"]), [2, 1, 0])
+        self.assertEqual(nfstream_ids(protocols=["UDP"]), [2, 1])
+        self.assertEqual(nfstream_ids(ip_versions=[6]), [2])
+        # Filters on different fields must all match.
+        self.assertEqual(nfstream_ids(categories=["Web"], protocols=["TCP"]), [0])
+
+        rows = get_flows(self.session, category=["Network"], ip_version=[4])["flows"]
+
+        self.assertEqual([row.nfstream_id for row in rows], [1])
+
+    def test_filter_options_list_each_category_and_protocol_once(self) -> None:
+        self._set_kinds((None, "UDP", 4), ("Web", "TCP", 4), ("Network", "TCP", 6))
+
+        options = get_flow_filter_options(self.session)
+
+        # Sorted by name, without the flow that has no category.
+        self.assertEqual(options.categories, ["Network", "Web"])
+        self.assertEqual(options.protocols, ["TCP", "UDP"])
 
     def test_flows_activity_returns_watermark_for_empty_window(self) -> None:
         activity = get_flows_activity(self.session, minutes=1)
@@ -320,6 +357,15 @@ class QueryGetFlowsTests(unittest.TestCase):
             get_device_activity("zz", self.session)
 
         self.assertEqual(raised.exception.status_code, 404)
+
+    def _set_kinds(self, *kinds: tuple[str | None, str, int]) -> None:
+        """Give the setUp flows, by NFStream ID, a category, protocol and IP version."""
+        flows = self.session.scalars(select(Flow).order_by(Flow.nfstream_id)).all()
+        for flow, (category, protocol, ip_version) in zip(flows, kinds, strict=True):
+            flow.application_category_name = category
+            flow.protocol = protocol
+            flow.ip_version = ip_version
+        self.session.commit()
 
     def _activity_flow(
         self,

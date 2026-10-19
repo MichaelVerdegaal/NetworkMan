@@ -28,6 +28,7 @@ from networkman.db.models import Address, CaptureRun, Device, Flow
 from networkman.db.queries import (
     query_get_device_activity,
     query_get_devices,
+    query_get_flow_filter_options,
     query_get_flows,
 )
 from networkman.enrich.hostname import refresh_hostnames
@@ -39,6 +40,7 @@ from .schemas import (
     DeviceActivitySchema,
     DeviceNameUpdate,
     DeviceSchema,
+    FlowFilterOptionsSchema,
     FlowRowSchema,
     FlowSchema,
 )
@@ -251,20 +253,34 @@ def get_flows_activity(
     return {"end": end, "counts": counts, "last_id": last_id}
 
 
+@app.get("/flows/filters")
+def get_flow_filter_options(
+    session: Annotated[Session, Depends(get_session)],
+) -> FlowFilterOptionsSchema:
+    """Return the app categories and protocols the flows can be filtered on."""
+    return FlowFilterOptionsSchema(**asdict(query_get_flow_filter_options(session)))
+
+
 @app.get("/flows")
 def get_flows(
     session: Annotated[Session, Depends(get_session)],
     start: AwareDatetime | None = None,
     end: AwareDatetime | None = None,
     mac: str | None = None,
+    category: Annotated[list[str] | None, Query()] = None,
+    protocol: Annotated[list[str] | None, Query()] = None,
+    ip_version: Annotated[list[int] | None, Query()] = None,
 ) -> dict[str, list[FlowRowSchema]]:
-    """Return recent flows matching optional time bounds and a LAN device.
+    """Return recent flows matching optional time bounds, a LAN device and filters.
 
     Args:
         session: Request-scoped database session.
         start: Inclusive lower bound for the first-seen timestamp.
         end: Exclusive upper bound for the first-seen timestamp.
         mac: Optional device MAC; match flows involving one of its LAN IPs.
+        category: App categories to keep, repeated per category. None keeps all.
+        protocol: Protocols to keep, repeated per protocol. None keeps all.
+        ip_version: IP versions to keep, repeated per version. None keeps both.
 
     Returns:
         A response dictionary containing flow records with their local and
@@ -280,7 +296,13 @@ def get_flows(
         )
 
     flow_records: list[tuple[Flow, str | None, str | None]] = query_get_flows(
-        session, start, end, mac=mac
+        session,
+        start,
+        end,
+        mac=mac,
+        categories=category or (),
+        protocols=protocol or (),
+        ip_versions=ip_version or (),
     )
     device_macs = {
         device_mac
