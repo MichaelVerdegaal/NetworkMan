@@ -99,7 +99,9 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 <!-- Data fetched when the deferred table renders -->{
 	rows.length === 0 ?
 		<>
-			<slot name="filter" />
+			<div class="site-table__empty-filter">
+				<slot name="filter" />
+			</div>
 			<p>No {label} found.</p>
 		</>
 	:	<DataTable
@@ -330,6 +332,12 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 		outline: var(--border-size) solid var(--color-interactive-feedback);
 		background: var(--color-bg);
 		color: var(--color-text-primary);
+	}
+
+	/* Without the search box, keep the filter where it sits above the table. */
+	.site-table__empty-filter {
+		display: flex;
+		justify-content: flex-end;
 	}
 
 	/* One list item per line. */
