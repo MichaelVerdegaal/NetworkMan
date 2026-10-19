@@ -2,7 +2,7 @@ import unittest
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -192,20 +192,6 @@ class QueryGetFlowsTests(unittest.TestCase):
         # An internet endpoint is not a device.
         self.assertEqual([row.remote_device_mac for row in rows], [None, None, None])
 
-    def test_get_flows_shows_the_requested_name_only_for_local_requests(
-        self,
-    ) -> None:
-        for flow in self.session.scalars(select(Flow)):
-            flow.requested_server_name = "example.org"
-        self.session.commit()
-
-        rows = get_flows(self.session)["flows"]
-
-        # Only the oldest flow was started by the LAN device.
-        self.assertEqual(
-            [row.remote_server_name for row in rows], [None, None, "example.org"]
-        )
-
     def test_get_flows_never_makes_a_group_address_the_local_side(self) -> None:
         self.session.add_all(
             [
@@ -238,7 +224,6 @@ class QueryGetFlowsTests(unittest.TestCase):
             dst_mac="bb",
             nfstream_id=3,
         )
-        lan_flow.requested_server_name = "example.org"
         self.session.add(lan_flow)
         self.session.commit()
 
@@ -248,8 +233,6 @@ class QueryGetFlowsTests(unittest.TestCase):
         self.assertEqual(row.remote_ip, "192.168.1.20")
         self.assertEqual(row.remote_device_mac, "bb")
         self.assertEqual(row.remote_device_name, "Server")
-        # The device is named as itself, not by the name the local side asked for.
-        self.assertIsNone(row.remote_server_name)
 
         # Filtered on the destination device, that device becomes the local side.
         filtered_row = get_flows(self.session, mac="bb")["flows"][0]

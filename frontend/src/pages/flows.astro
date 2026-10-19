@@ -21,26 +21,33 @@ const columns: Column[] = [
 	{
 		key: "local_device_name",
 		label: "Device",
-		widthCh: 20,
+		widthCh: 18,
 		title: "The device on your network",
 		fallbackKeys: ["local_device_hostname", "local_device_mac", "local_ip"],
 		linkKey: "local_device_mac",
 		linkHref: "/devices/",
 	},
 	{
-		key: "remote_server_name",
+		key: "remote_device_name",
 		label: "Remote",
-		widthCh: 32,
-		title: "A device on your network, else the domain the device asked for, else the IP",
-		fallbackKeys: ["remote_device_name", "remote_device_hostname", "remote_ip"],
+		widthCh: 20,
+		title: "The other device on your network, else the IP",
+		fallbackKeys: ["remote_device_hostname", "remote_ip"],
 		linkKey: "remote_device_mac",
 		linkHref: "/devices/",
+	},
+	{
+		key: "requested_server_name",
+		label: "Domain",
+		widthCh: 26,
+		title: "Name the device looked up or connected to, from DNS, TLS or HTTP",
+		format: "domain",
 	},
 	{ key: "application_name", label: "App", widthCh: 18, title: "Detected by nDPI" },
 	{
 		key: "system_process_name",
 		label: "Process",
-		widthCh: 16,
+		widthCh: 12,
 		title: "Program on the capturing machine",
 	},
 	{
@@ -53,7 +60,7 @@ const columns: Column[] = [
 	{
 		key: "bidirectional_duration_ms",
 		label: "Duration",
-		widthCh: 12,
+		widthCh: 11,
 		format: "duration",
 	},
 ];
@@ -78,7 +85,7 @@ const query: Record<string, string> = { mac, ...dateRangeQuery(Astro.url.searchP
 		caption="Flows"
 		columns={columns}
 		query={query}
-		rowAction={{ label: "Details", valueKey: "id", widthCh: 10, includeRow: true }}
+		rowAction={{ label: "Details", valueKey: "id", widthCh: 9, includeRow: true }}
 	>
 		<form method="get" class="flows-date-filter" slot="filter">
 			{mac && <input type="hidden" name="mac" value={mac} />}

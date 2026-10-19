@@ -21,7 +21,8 @@ export interface Column {
 	label: string;
 	widthCh: number;
 	title?: string;
-	format?: "timestamp" | "lines" | "bytes" | "duration";
+	// A domain wraps before its dots instead of anywhere.
+	format?: "timestamp" | "lines" | "bytes" | "duration" | "domain";
 	// Shown in order when row[key] is empty.
 	fallbackKeys?: string[];
 	// The cell links to `${linkHref}${row[linkKey]}` when row[linkKey] is set.
@@ -158,6 +159,10 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 										>
 											{formatCell(value, column.format)}
 										</a>
+									: column.format === "domain" && typeof value === "string" ?
+										value.split(".").map((label, index) =>
+											index === 0 ? label : <><wbr />.{label}</>
+										)
 									:	formatCell(value, column.format)}
 								</DataTableCell>
 							);

@@ -342,14 +342,6 @@ def get_flows(
                     "remote_device_mac": remote_mac,
                     "remote_device_name": remote_device and remote_device.name,
                     "remote_device_hostname": remote_device and remote_device.hostname,
-                    # The source asked for this name, so it only names the remote
-                    # side when the local side is the source. A LAN device is named
-                    # as itself, for example the router that answers DNS lookups.
-                    "remote_server_name": (
-                        flow.requested_server_name
-                        if local_is_src and remote_mac is None
-                        else None
-                    ),
                 }
             )
         )
