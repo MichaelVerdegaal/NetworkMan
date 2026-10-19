@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from nfstream import NFStreamer
 from nfstream.flow import NFlow
-from sqlalchemy import create_engine, func, or_, select
+from sqlalchemy import create_engine, func, inspect, or_, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -237,6 +237,23 @@ class InitDbTests(unittest.TestCase):
 
         with Session(self.engine) as session:
             self.assertEqual(session.scalars(select(Flow.user_agent)).one(), "")
+
+    def test_adds_device_columns_to_an_older_table(self) -> None:
+        with self.engine.begin() as connection:
+            connection.exec_driver_sql("DROP TABLE device_addresses")
+            connection.exec_driver_sql("DROP TABLE devices")
+            connection.exec_driver_sql(
+                "CREATE TABLE devices (mac_address VARCHAR PRIMARY KEY, "
+                "first_seen DATETIME, last_seen DATETIME)"
+            )
+
+        with patch.object(db, "engine", self.engine):
+            init_db()
+
+        device_columns = {
+            column["name"] for column in inspect(self.engine).get_columns("devices")
+        }
+        self.assertLessEqual({"name", "hostname"}, device_columns)
 
 
 if __name__ == "__main__":

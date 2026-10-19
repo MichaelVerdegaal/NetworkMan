@@ -25,6 +25,7 @@ from networkman.config import MANUF_PATH
 from networkman.db import SessionFactory, get_session, init_db
 from networkman.db.models import Address, CaptureRun, Device, Flow
 from networkman.db.queries import query_get_devices, query_get_flows
+from networkman.enrich.hostname import refresh_hostnames
 from networkman.enrich.vendor import download_manuf, load_vendor_table, lookup_vendor
 
 from .schemas import (
@@ -35,6 +36,19 @@ from .schemas import (
     FlowRowSchema,
     FlowSchema,
 )
+
+# How often device hostnames are looked up again.
+HOSTNAME_REFRESH_SECONDS: int = 600
+
+
+async def _refresh_hostnames_periodically() -> None:
+    """Refresh device hostnames now and then every 10 minutes, until cancelled."""
+    while True:
+        try:
+            await asyncio.to_thread(refresh_hostnames)
+        except Exception:  # noqa: BLE001 - Keep refreshing after a failed round.
+            logger.exception("Refreshing device hostnames failed")
+        await asyncio.sleep(HOSTNAME_REFRESH_SECONDS)
 
 
 async def _download_vendor_table() -> None:
@@ -52,7 +66,7 @@ async def _download_vendor_table() -> None:
 
 @asynccontextmanager
 async def lifespan(_application: FastAPI) -> AsyncGenerator[None]:
-    """Initialize the database, the MAC vendor table and the capture manager.
+    """Initialize the database, device enrichment and the capture manager.
 
     Args:
         _application: FastAPI application entering its lifespan.
@@ -66,9 +80,11 @@ async def lifespan(_application: FastAPI) -> AsyncGenerator[None]:
     capture_manager = CaptureManager()
     _application.state.capture = capture_manager
     capture_manager.interrupt_stale_runs()
+    hostname_task = asyncio.create_task(_refresh_hostnames_periodically())
     try:
         yield
     finally:
+        hostname_task.cancel()
         vendor_task.cancel()
         await capture_manager.stop()
 
@@ -266,8 +282,8 @@ def get_flows(
         for device_mac in (src_mac, dst_mac)
         if device_mac is not None
     }
-    device_names: dict[str, str | None] = {
-        device.mac_address: device.name
+    devices: dict[str, Device] = {
+        device.mac_address: device
         for device in session.scalars(
             select(Device).where(Device.mac_address.in_(device_macs))
         ).all()
@@ -285,8 +301,8 @@ def get_flows(
 
     flow_rows: list[FlowRowSchema] = []
     for flow, src_mac, dst_mac in flow_records:
-        src_name = device_names.get(src_mac) if src_mac is not None else None
-        dst_name = device_names.get(dst_mac) if dst_mac is not None else None
+        src_device = devices.get(src_mac) if src_mac is not None else None
+        dst_device = devices.get(dst_mac) if dst_mac is not None else None
         if mac is not None:
             # The filtered device is the local side, also when both ends are LAN.
             local_is_src = src_mac == mac
@@ -299,19 +315,25 @@ def get_flows(
                 and address_scopes.get(flow.dst_ip) == "lan"
                 and not is_group_address(ip_address(flow.dst_ip))
             )
+        local_device = src_device if local_is_src else dst_device
+        remote_device = dst_device if local_is_src else src_device
         flow_rows.append(
             FlowRowSchema.model_validate(
                 {
                     **FlowSchema.model_validate(flow).model_dump(),
                     "src_device_mac": src_mac,
                     "dst_device_mac": dst_mac,
-                    "src_device_name": src_name,
-                    "dst_device_name": dst_name,
+                    "src_device_name": src_device and src_device.name,
+                    "dst_device_name": dst_device and dst_device.name,
+                    "src_device_hostname": src_device and src_device.hostname,
+                    "dst_device_hostname": dst_device and dst_device.hostname,
                     "local_ip": flow.src_ip if local_is_src else flow.dst_ip,
                     "local_device_mac": src_mac if local_is_src else dst_mac,
-                    "local_device_name": src_name if local_is_src else dst_name,
+                    "local_device_name": local_device and local_device.name,
+                    "local_device_hostname": local_device and local_device.hostname,
                     "remote_ip": flow.dst_ip if local_is_src else flow.src_ip,
-                    "remote_device_name": dst_name if local_is_src else src_name,
+                    "remote_device_name": remote_device and remote_device.name,
+                    "remote_device_hostname": remote_device and remote_device.hostname,
                     # The source asked for this name, so it only names the remote
                     # side when the local side is the source.
                     "remote_server_name": (

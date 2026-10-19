@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import ScalarSelect
 
-from .models import Device, DeviceAddress, Flow
+from .models import Address, Device, DeviceAddress, Flow
 
 
 def _device_mac_at_flow_start(ip_column: ColumnElement[str]) -> ScalarSelect[str]:
@@ -94,3 +94,37 @@ def query_get_devices(session: Session, mac: str | None = None) -> list[Device]:
         query = query.where(Device.mac_address == mac)
     device_records = session.scalars(query).all()
     return device_records
+
+
+def query_get_hostname_targets(
+    session: Session, since: datetime
+) -> list[tuple[str, str]]:
+    """Return each device's current IPv4 address, to look up its hostname.
+
+    A device is skipped when its newest IPv4 address was last seen before ``since``,
+    or when another device has held that address since.
+
+    Args:
+        session: Database session.
+        since: Oldest last-seen time of an address worth looking up.
+
+    Returns:
+        ``(mac_address, ip_address)`` pairs.
+    """
+    holdings = session.execute(
+        select(DeviceAddress.mac_address, DeviceAddress.ip_address)
+        .join(Address, Address.ip_address == DeviceAddress.ip_address)
+        .where(Address.ip_version == 4, DeviceAddress.last_seen >= since)
+        .order_by(DeviceAddress.last_seen)
+    ).all()
+    # Ordered oldest first, so the newest holding wins in both dictionaries.
+    newest_ip_of_device: dict[str, str] = {}
+    newest_device_of_ip: dict[str, str] = {}
+    for mac, ip in holdings:
+        newest_ip_of_device[mac] = ip
+        newest_device_of_ip[ip] = mac
+    return [
+        (mac, ip)
+        for mac, ip in newest_ip_of_device.items()
+        if newest_device_of_ip[ip] == mac
+    ]

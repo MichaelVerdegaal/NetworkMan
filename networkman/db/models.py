@@ -71,6 +71,8 @@ class Device(Base):
 
     mac_address: Mapped[str] = mapped_column(primary_key=True)
     name: Mapped[str | None] = mapped_column(String(80))
+    # From a reverse DNS lookup of the device's current IPv4 address.
+    hostname: Mapped[str | None] = mapped_column(String(253))
     first_seen: Mapped[datetime] = mapped_column(UTCDateTime())
     last_seen: Mapped[datetime] = mapped_column(UTCDateTime())
     addresses: Mapped[list[DeviceAddress]] = relationship(

@@ -22,7 +22,7 @@ const columns: Column[] = [
 		label: "Device",
 		widthCh: 20,
 		title: "The device on your network",
-		fallbackKeys: ["local_device_mac", "local_ip"],
+		fallbackKeys: ["local_device_hostname", "local_device_mac", "local_ip"],
 		linkKey: "local_device_mac",
 		linkHref: "/devices?mac=",
 	},
@@ -30,8 +30,8 @@ const columns: Column[] = [
 		key: "remote_server_name",
 		label: "Remote",
 		widthCh: 32,
-		title: "Domain the device asked for, else the other side's name or IP",
-		fallbackKeys: ["remote_device_name", "remote_ip"],
+		title: "Domain the device asked for, else the other side's name, hostname or IP",
+		fallbackKeys: ["remote_device_name", "remote_device_hostname", "remote_ip"],
 	},
 	{ key: "application_name", label: "App", widthCh: 18, title: "Detected by nDPI" },
 	{
@@ -140,6 +140,8 @@ if (end) {
 		system_process_pid: number | null;
 		src_device_name: string | null;
 		dst_device_name: string | null;
+		src_device_hostname: string | null;
+		dst_device_hostname: string | null;
 	}
 
 	function endpoint(ip: string, port: number, deviceName: string | null): string {
@@ -156,9 +158,23 @@ if (end) {
 			["First seen", formatTimestamp(flow.first_seen)],
 			["Last seen", formatTimestamp(flow.last_seen)],
 			["Duration", formatDuration(flow.bidirectional_duration_ms)],
-			["Source", endpoint(flow.src_ip, flow.src_port, flow.src_device_name)],
+			[
+				"Source",
+				endpoint(
+					flow.src_ip,
+					flow.src_port,
+					flow.src_device_name ?? flow.src_device_hostname
+				),
+			],
 			["Source MAC", flow.src_mac],
-			["Destination", endpoint(flow.dst_ip, flow.dst_port, flow.dst_device_name)],
+			[
+				"Destination",
+				endpoint(
+					flow.dst_ip,
+					flow.dst_port,
+					flow.dst_device_name ?? flow.dst_device_hostname
+				),
+			],
 			["Destination MAC", flow.dst_mac],
 			["Protocol", `${flow.protocol} over IPv${flow.ip_version}`],
 			["Sent by source", traffic(flow.src2dst_packets, flow.src2dst_bytes)],

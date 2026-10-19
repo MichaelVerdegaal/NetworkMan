@@ -65,10 +65,15 @@ def init_db() -> None:
         device_columns = {
             column["name"] for column in inspect(connection).get_columns("devices")
         }
-        if "name" not in device_columns:
-            connection.exec_driver_sql(
-                "ALTER TABLE devices ADD COLUMN name VARCHAR(80)"
-            )
+        # Columns added to devices after the table was first created.
+        for column_name, column_type in (
+            ("name", "VARCHAR(80)"),
+            ("hostname", "VARCHAR(253)"),
+        ):
+            if column_name not in device_columns:
+                connection.exec_driver_sql(
+                    f"ALTER TABLE devices ADD COLUMN {column_name} {column_type}"
+                )
     for table in Base.metadata.sorted_tables:
         for index in table.indexes:
             index.create(engine, checkfirst=True)

@@ -54,11 +54,15 @@ class FlowRowSchema(FlowSchema):
     dst_device_mac: str | None = None
     src_device_name: str | None = None
     dst_device_name: str | None = None
+    src_device_hostname: str | None = None
+    dst_device_hostname: str | None = None
     local_ip: str
     local_device_mac: str | None = None
     local_device_name: str | None = None
+    local_device_hostname: str | None = None
     remote_ip: str
     remote_device_name: str | None = None
+    remote_device_hostname: str | None = None
     remote_server_name: str | None = None
 
 
@@ -89,6 +93,7 @@ class DeviceSchema(BaseModel):
 
     mac_address: str
     name: str | None = None
+    hostname: str | None = None
     # Registered maker of the MAC prefix, or "Randomised MAC".
     vendor: str | None = None
     ipv4_addresses: list[str]

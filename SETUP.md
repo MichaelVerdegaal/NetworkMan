@@ -48,3 +48,4 @@ General instructions are not available yet, and will come later.
 1. Run `sudo .venv/bin/fastapi dev` to start the backend as root.
 2. The database in `output/` will be owned by root. Keep running the backend this way, or change ownership of the files in `output/` after it stops.
 3. On its first start, the backend downloads Wireshark's MAC vendor table to `output/manuf`. If the download fails, the Vendor column stays empty and the backend tries again on its next start. Delete the file and restart to get a newer table.
+4. Every 10 minutes the backend looks up the hostname of each device seen in the last 30 minutes, with a reverse DNS lookup of its IPv4 address. The router answers these for its DHCP clients. To check, run `dig -x` with the IPv4 address of one of your devices, for example `dig -x 192.168.8.185`. With AdGuard Home in between, it needs "Use private reverse DNS resolvers" turned on. These lookups show up as DNS flows from the capturing machine.
