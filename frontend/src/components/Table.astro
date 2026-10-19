@@ -1,5 +1,6 @@
 ---
 import { BACKEND_URL } from "../backend";
+import { formatBytes, formatDuration, formatTimestamp } from "../format";
 import {
 	DataTable,
 	DataTableHeader,
@@ -20,8 +21,9 @@ export interface Column {
 	label: string;
 	widthCh: number;
 	title?: string;
-	format?: "timestamp" | "lines";
-	displayKey?: string;
+	format?: "timestamp" | "lines" | "bytes" | "duration";
+	// Shown in order when row[key] is empty.
+	fallbackKeys?: string[];
 	// The cell links to `${linkHref}${row[linkKey]}` when row[linkKey] is set.
 	linkKey?: string;
 	linkHref?: string;
@@ -30,8 +32,10 @@ export interface Column {
 interface RowAction {
 	label: string;
 	valueKey: string;
-	nameKey: string;
+	nameKey?: string;
 	widthCh?: number;
+	// Put the whole row on the button as JSON, for a details view.
+	includeRow?: boolean;
 }
 
 interface Props {
@@ -45,20 +49,22 @@ interface Props {
 
 const { endpoint, responseKey, columns, caption, query = {}, rowAction } = Astro.props;
 
-const timestampFormatter = new Intl.DateTimeFormat("sv-SE", {
-	year: "numeric",
-	month: "2-digit",
-	day: "2-digit",
-	hour: "2-digit",
-	minute: "2-digit",
-	second: "2-digit",
-	hourCycle: "h23",
-});
+const NUMERIC_FORMATS: Column["format"][] = ["bytes", "duration"];
+
+function cellValue(row: Record<string, unknown>, column: Column): unknown {
+	for (const key of [column.key, ...(column.fallbackKeys ?? [])]) {
+		const value = row[key];
+		if (value !== null && value !== undefined && value !== "") return value;
+	}
+	return null;
+}
 
 function formatCell(value: unknown, format: Column["format"]): string {
 	if (value === null || value === undefined) return "";
-	if (format === "timestamp") return timestampFormatter.format(new Date(String(value)));
+	if (format === "timestamp") return formatTimestamp(String(value));
 	if (format === "lines" && Array.isArray(value)) return value.join("\n");
+	if (format === "bytes") return formatBytes(Number(value));
+	if (format === "duration") return formatDuration(Number(value));
 	return String(value);
 }
 
@@ -107,7 +113,12 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 			<DataTableInfo slot="info" start={1} end={rows.length} total={rows.length} />
 			<DataTableHeader>
 				{columns.map((column) => (
-					<DataTableColumn sortable width={`${column.widthCh}ch`} title={column.title}>
+					<DataTableColumn
+						sortable
+						numeric={NUMERIC_FORMATS.includes(column.format)}
+						width={`${column.widthCh}ch`}
+						title={column.title}
+					>
 						{column.label}
 					</DataTableColumn>
 				))}
@@ -120,26 +131,25 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 			<DataTableBody>
 				{rows.map((row) => (
 					<DataTableRow>
-						{columns.map((column) => (
-							<DataTableCell
-								class={column.format === "lines" ? "site-table__lines" : undefined}
-							>
-								{column.linkKey && column.linkHref && row[column.linkKey] ?
-									<a
-										href={`${column.linkHref}${encodeURIComponent(String(row[column.linkKey]))}`}
-									>
-										{formatCell(
-											row[column.displayKey ?? column.key] ?? row[column.key],
-											column.format
-										)}
-									</a>
-								:	formatCell(
-										row[column.displayKey ?? column.key] ?? row[column.key],
-										column.format
-									)
-								}
-							</DataTableCell>
-						))}
+						{columns.map((column) => {
+							const value = cellValue(row, column);
+							const numeric = NUMERIC_FORMATS.includes(column.format);
+							return (
+								<DataTableCell
+									class={column.format === "lines" ? "site-table__lines" : undefined}
+									numeric={numeric}
+									sortValue={numeric && value !== null ? Number(value) : undefined}
+								>
+									{column.linkKey && column.linkHref && row[column.linkKey] ?
+										<a
+											href={`${column.linkHref}${encodeURIComponent(String(row[column.linkKey]))}`}
+										>
+											{formatCell(value, column.format)}
+										</a>
+									:	formatCell(value, column.format)}
+								</DataTableCell>
+							);
+						})}
 						{rowAction && (
 							<DataTableActions>
 								<button
@@ -147,7 +157,10 @@ const minWidth = `${columns.reduce((sum, column) => sum + column.widthCh, 0) + (
 									class="site-table__row-action"
 									data-table-row-action
 									data-row-action-value={String(row[rowAction.valueKey] ?? "")}
-									data-row-action-name={String(row[rowAction.nameKey] ?? "")}
+									data-row-action-name={
+										rowAction.nameKey ? String(row[rowAction.nameKey] ?? "") : undefined
+									}
+									data-row-json={rowAction.includeRow ? JSON.stringify(row) : undefined}
 									aria-label={`${rowAction.label} for ${String(row[rowAction.valueKey] ?? "record")}`}
 								>
 									{rowAction.label}

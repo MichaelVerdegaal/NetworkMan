@@ -40,10 +40,26 @@ class FlowSchema(BaseModel):
     content_type: str | None = None
     system_process_name: str | None = None
     system_process_pid: int | None = None
+
+
+class FlowRowSchema(FlowSchema):
+    """A flow for the Flows table, with its endpoints resolved to LAN devices.
+
+    The local side is the LAN endpoint, or the device the flows are filtered on,
+    and the remote side the other one. When both endpoints are on the LAN, the
+    local side is the source.
+    """
+
     src_device_mac: str | None = None
     dst_device_mac: str | None = None
     src_device_name: str | None = None
     dst_device_name: str | None = None
+    local_ip: str
+    local_device_mac: str | None = None
+    local_device_name: str | None = None
+    remote_ip: str
+    remote_device_name: str | None = None
+    remote_server_name: str | None = None
 
 
 class CaptureRunSchema(BaseModel):

@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from ipaddress import ip_address
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -17,8 +18,9 @@ from networkman.backend.capture import (
     InterfaceInfo,
     get_interfaces,
 )
+from networkman.capture.ingest import is_group_address
 from networkman.db import SessionFactory, get_session, init_db
-from networkman.db.models import CaptureRun, Device, Flow
+from networkman.db.models import Address, CaptureRun, Device, Flow
 from networkman.db.queries import query_get_devices, query_get_flows
 
 from .schemas import (
@@ -26,6 +28,7 @@ from .schemas import (
     CaptureStartRequest,
     DeviceNameUpdate,
     DeviceSchema,
+    FlowRowSchema,
     FlowSchema,
 )
 
@@ -212,7 +215,7 @@ def get_flows(
     start: AwareDatetime | None = None,
     end: AwareDatetime | None = None,
     mac: str | None = None,
-) -> dict[str, list[FlowSchema]]:
+) -> dict[str, list[FlowRowSchema]]:
     """Return recent flows matching optional time bounds and a LAN device.
 
     Args:
@@ -222,7 +225,8 @@ def get_flows(
         mac: Optional device MAC; match flows involving one of its LAN IPs.
 
     Returns:
-        A response dictionary containing validated flow records.
+        A response dictionary containing flow records with their local and
+        remote sides.
 
     Raises:
         HTTPException: If both bounds are set and start is not before end.
@@ -242,29 +246,61 @@ def get_flows(
         for device_mac in (src_mac, dst_mac)
         if device_mac is not None
     }
-    device_names = {
+    device_names: dict[str, str | None] = {
         device.mac_address: device.name
         for device in session.scalars(
             select(Device).where(Device.mac_address.in_(device_macs))
         ).all()
     }
-    return {
-        "flows": [
-            FlowSchema.model_validate(flow).model_copy(
-                update={
+    flow_ips = {ip for flow, _, _ in flow_records for ip in (flow.src_ip, flow.dst_ip)}
+    address_scopes: dict[str, str] = dict(
+        session.execute(
+            select(Address.ip_address, Address.scope).where(
+                Address.ip_address.in_(flow_ips)
+            )
+        )
+        .tuples()
+        .all()
+    )
+
+    flow_rows: list[FlowRowSchema] = []
+    for flow, src_mac, dst_mac in flow_records:
+        src_name = device_names.get(src_mac) if src_mac is not None else None
+        dst_name = device_names.get(dst_mac) if dst_mac is not None else None
+        if mac is not None:
+            # The filtered device is the local side, also when both ends are LAN.
+            local_is_src = src_mac == mac
+        else:
+            # NFStream's source sent the first packet it saw. A remote source
+            # usually means the flow started before the capture did. A group
+            # address is not a device, so it is never the local side.
+            local_is_src = not (
+                address_scopes.get(flow.src_ip) == "remote"
+                and address_scopes.get(flow.dst_ip) == "lan"
+                and not is_group_address(ip_address(flow.dst_ip))
+            )
+        flow_rows.append(
+            FlowRowSchema.model_validate(
+                {
+                    **FlowSchema.model_validate(flow).model_dump(),
                     "src_device_mac": src_mac,
                     "dst_device_mac": dst_mac,
-                    "src_device_name": (
-                        device_names.get(src_mac) if src_mac is not None else None
-                    ),
-                    "dst_device_name": (
-                        device_names.get(dst_mac) if dst_mac is not None else None
+                    "src_device_name": src_name,
+                    "dst_device_name": dst_name,
+                    "local_ip": flow.src_ip if local_is_src else flow.dst_ip,
+                    "local_device_mac": src_mac if local_is_src else dst_mac,
+                    "local_device_name": src_name if local_is_src else dst_name,
+                    "remote_ip": flow.dst_ip if local_is_src else flow.src_ip,
+                    "remote_device_name": dst_name if local_is_src else src_name,
+                    # The source asked for this name, so it only names the remote
+                    # side when the local side is the source.
+                    "remote_server_name": (
+                        flow.requested_server_name if local_is_src else None
                     ),
                 }
             )
-            for flow, src_mac, dst_mac in flow_records
-        ]
-    }
+        )
+    return {"flows": flow_rows}
 
 
 @app.get("/devices")

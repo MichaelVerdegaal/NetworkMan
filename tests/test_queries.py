@@ -1,11 +1,11 @@
 import unittest
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from networkman.backend.main import get_flows_activity
+from networkman.backend.main import get_flows, get_flows_activity
 from networkman.db.models import Address, Base, CaptureRun, Device, DeviceAddress, Flow
 from networkman.db.queries import query_get_flows
 
@@ -163,6 +163,94 @@ class QueryGetFlowsTests(unittest.TestCase):
 
         self.assertIsNone(all_flows[-1][1])
         self.assertEqual(filtered_flows, [])
+
+    def test_get_flows_puts_the_lan_endpoint_on_the_local_side(self) -> None:
+        self.session.get_one(Device, "aa").name = "Desktop"
+        self.session.commit()
+
+        rows = get_flows(self.session)["flows"]
+
+        self.assertEqual(
+            [
+                (
+                    row.local_ip,
+                    row.local_device_mac,
+                    row.local_device_name,
+                    row.remote_ip,
+                )
+                for row in rows
+            ],
+            [
+                # Remote source: the LAN destination is the local side.
+                ("192.168.1.99", None, None, "203.0.113.5"),
+                ("192.168.1.20", "bb", None, "203.0.113.5"),
+                ("192.168.1.10", "aa", "Desktop", "203.0.113.5"),
+            ],
+        )
+        self.assertEqual(rows[2].src_device_name, "Desktop")
+
+    def test_get_flows_shows_the_requested_name_only_for_local_requests(
+        self,
+    ) -> None:
+        for flow in self.session.scalars(select(Flow)):
+            flow.requested_server_name = "example.org"
+        self.session.commit()
+
+        rows = get_flows(self.session)["flows"]
+
+        # Only the oldest flow was started by the LAN device.
+        self.assertEqual(
+            [row.remote_server_name for row in rows], [None, None, "example.org"]
+        )
+
+    def test_get_flows_never_makes_a_group_address_the_local_side(self) -> None:
+        self.session.add_all(
+            [
+                Address(ip_address="0.0.0.0", ip_version=4, scope="remote"),
+                Address(ip_address="255.255.255.255", ip_version=4, scope="lan"),
+                self._flow(
+                    "0.0.0.0",
+                    "255.255.255.255",
+                    self.start + timedelta(minutes=40),
+                    src_mac="aa",
+                    dst_mac="ff:ff:ff:ff:ff:ff",
+                    nfstream_id=3,
+                ),
+            ]
+        )
+        self.session.commit()
+
+        row = get_flows(self.session)["flows"][0]
+
+        self.assertEqual(row.local_ip, "0.0.0.0")
+        self.assertEqual(row.remote_ip, "255.255.255.255")
+
+    def test_get_flows_names_a_remote_lan_device(self) -> None:
+        self.session.get_one(Device, "bb").name = "Server"
+        self.session.add(
+            self._flow(
+                "192.168.1.10",
+                "192.168.1.20",
+                self.start + timedelta(minutes=40),
+                src_mac="aa",
+                dst_mac="bb",
+                nfstream_id=3,
+            )
+        )
+        self.session.commit()
+
+        row = get_flows(self.session)["flows"][0]
+
+        self.assertEqual(row.local_device_mac, "aa")
+        self.assertEqual(row.remote_ip, "192.168.1.20")
+        self.assertEqual(row.remote_device_name, "Server")
+
+        # Filtered on the destination device, that device becomes the local side.
+        filtered_row = get_flows(self.session, mac="bb")["flows"][0]
+
+        self.assertEqual(filtered_row.local_device_mac, "bb")
+        self.assertEqual(filtered_row.local_device_name, "Server")
+        self.assertEqual(filtered_row.remote_ip, "192.168.1.10")
 
     def _flow(
         self,

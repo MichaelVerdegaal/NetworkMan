@@ -5,31 +5,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import Table, { type Column } from "../components/Table.astro";
 import Button from "../components/Button.astro";
 import DateRangeInput from "../components/DateRangeInput.astro";
+import { Drawer } from "accessible-astro-components";
 
 const pageTitle = "Flows";
 
 const columns: Column[] = [
-	{ key: "src_ip", label: "Src IP", widthCh: 16 },
-	{ key: "src_port", label: "Src port", widthCh: 11, title: "Source port" },
-	{
-		key: "src_mac",
-		label: "Src device",
-		widthCh: 19,
-		displayKey: "src_device_name",
-		linkKey: "src_device_mac",
-		linkHref: "/devices?mac=",
-	},
-	{ key: "dst_ip", label: "Dst IP", widthCh: 16 },
-	{ key: "dst_port", label: "Dst port", widthCh: 11, title: "Destination port" },
-	{
-		key: "dst_mac",
-		label: "Dst device",
-		widthCh: 19,
-		displayKey: "dst_device_name",
-		linkKey: "dst_device_mac",
-		linkHref: "/devices?mac=",
-	},
-	{ key: "protocol", label: "Protocol", widthCh: 11 },
 	{
 		key: "first_seen",
 		label: "First seen",
@@ -38,11 +18,40 @@ const columns: Column[] = [
 		format: "timestamp",
 	},
 	{
-		key: "last_seen",
-		label: "Last seen",
-		widthCh: 21,
-		title: "Last seen packet",
-		format: "timestamp",
+		key: "local_device_name",
+		label: "Device",
+		widthCh: 20,
+		title: "The device on your network",
+		fallbackKeys: ["local_device_mac", "local_ip"],
+		linkKey: "local_device_mac",
+		linkHref: "/devices?mac=",
+	},
+	{
+		key: "remote_server_name",
+		label: "Remote",
+		widthCh: 32,
+		title: "Domain the device asked for, else the other side's name or IP",
+		fallbackKeys: ["remote_device_name", "remote_ip"],
+	},
+	{ key: "application_name", label: "App", widthCh: 18, title: "Detected by nDPI" },
+	{
+		key: "system_process_name",
+		label: "Process",
+		widthCh: 16,
+		title: "Program on the capturing machine",
+	},
+	{
+		key: "bidirectional_bytes",
+		label: "Bytes",
+		widthCh: 10,
+		title: "Both directions",
+		format: "bytes",
+	},
+	{
+		key: "bidirectional_duration_ms",
+		label: "Duration",
+		widthCh: 12,
+		format: "duration",
 	},
 ];
 
@@ -76,6 +85,7 @@ if (end) {
 		caption="Flows"
 		columns={columns}
 		query={query}
+		rowAction={{ label: "Details", valueKey: "id", widthCh: 10, includeRow: true }}
 	>
 		<form method="get" class="flows-date-filter" slot="filter">
 			{mac && <input type="hidden" name="mac" value={mac} />}
@@ -83,7 +93,131 @@ if (end) {
 			<Button buttonText="Select" type="submit" />
 		</form>
 	</Table>
+	<button id="flow-details-drawer-trigger" type="button" hidden>
+		Open flow details
+	</button>
+	<Drawer
+		triggerId="flow-details-drawer-trigger"
+		title="Flow details"
+		closeText="Close flow details"
+		class="flow-details-drawer"
+	>
+		<dl id="flow-details" class="flow-details"></dl>
+	</Drawer>
 </BaseLayout>
+
+<script>
+	import { formatBytes, formatDuration, formatTimestamp } from "../format";
+
+	interface FlowRow {
+		capture_run_id: number;
+		nfstream_id: number;
+		src_ip: string;
+		src_port: number;
+		src_mac: string;
+		dst_ip: string;
+		dst_port: number;
+		dst_mac: string;
+		protocol: string;
+		ip_version: number;
+		first_seen: string;
+		last_seen: string;
+		bidirectional_duration_ms: number;
+		src2dst_packets: number;
+		src2dst_bytes: number;
+		dst2src_packets: number;
+		dst2src_bytes: number;
+		application_name: string | null;
+		application_category_name: string | null;
+		application_is_guessed: boolean;
+		application_confidence: string;
+		requested_server_name: string | null;
+		client_fingerprint: string | null;
+		server_fingerprint: string | null;
+		user_agent: string | null;
+		content_type: string | null;
+		system_process_name: string | null;
+		system_process_pid: number | null;
+		src_device_name: string | null;
+		dst_device_name: string | null;
+	}
+
+	function endpoint(ip: string, port: number, deviceName: string | null): string {
+		const address = `${ip} port ${port}`;
+		return deviceName ? `${address} (${deviceName})` : address;
+	}
+
+	function traffic(packets: number, bytes: number): string {
+		return `${formatBytes(bytes)} in ${packets} packet${packets === 1 ? "" : "s"}`;
+	}
+
+	function detailRows(flow: FlowRow): [string, string | null][] {
+		return [
+			["First seen", formatTimestamp(flow.first_seen)],
+			["Last seen", formatTimestamp(flow.last_seen)],
+			["Duration", formatDuration(flow.bidirectional_duration_ms)],
+			["Source", endpoint(flow.src_ip, flow.src_port, flow.src_device_name)],
+			["Source MAC", flow.src_mac],
+			["Destination", endpoint(flow.dst_ip, flow.dst_port, flow.dst_device_name)],
+			["Destination MAC", flow.dst_mac],
+			["Protocol", `${flow.protocol} over IPv${flow.ip_version}`],
+			["Sent by source", traffic(flow.src2dst_packets, flow.src2dst_bytes)],
+			["Sent by destination", traffic(flow.dst2src_packets, flow.dst2src_bytes)],
+			["App", flow.application_name],
+			["App category", flow.application_category_name],
+			[
+				"App detection",
+				`${flow.application_confidence}${flow.application_is_guessed ? ", guessed" : ""}`,
+			],
+			["Domain", flow.requested_server_name],
+			[
+				"Process",
+				flow.system_process_name &&
+					(flow.system_process_pid === null ?
+						flow.system_process_name
+					:	`${flow.system_process_name} (pid ${flow.system_process_pid})`),
+			],
+			["Client fingerprint", flow.client_fingerprint],
+			["Server fingerprint", flow.server_fingerprint],
+			["User agent", flow.user_agent],
+			["Content type", flow.content_type],
+			["Capture run", String(flow.capture_run_id)],
+			["NFStream ID", String(flow.nfstream_id)],
+		];
+	}
+
+	const drawerTrigger = document.querySelector<HTMLButtonElement>(
+		"#flow-details-drawer-trigger"
+	);
+	const detailsList = document.querySelector<HTMLDListElement>("#flow-details");
+	const drawer = document.querySelector<HTMLDialogElement>(".flow-details-drawer");
+	let lastTrigger: HTMLButtonElement | null = null;
+
+	document.addEventListener("click", (event) => {
+		const target = event.target;
+		if (!(target instanceof Element)) return;
+
+		const action = target.closest<HTMLButtonElement>("[data-table-row-action]");
+		const rowJson = action?.dataset.rowJson;
+		if (!action || !rowJson || !drawerTrigger || !detailsList) return;
+
+		const flow = JSON.parse(rowJson) as FlowRow;
+		// Captured fields come from the network, so they are only set as text.
+		detailsList.replaceChildren(
+			...detailRows(flow).flatMap(([label, value]) => {
+				const term = document.createElement("dt");
+				term.textContent = label;
+				const description = document.createElement("dd");
+				description.textContent = value || "—";
+				return [term, description];
+			})
+		);
+		lastTrigger = action;
+		drawerTrigger.click();
+	});
+
+	drawer?.addEventListener("close", () => lastTrigger?.focus());
+</script>
 
 <style>
 	.flows-date-filter {
@@ -91,5 +225,26 @@ if (end) {
 		align-items: center;
 		gap: 0.5rem;
 		margin: 0;
+	}
+
+	/* Wider than the package default, so MACs and fingerprints fit on one line. */
+	:global(.flow-details-drawer) {
+		inline-size: min(40rem, 90vw);
+	}
+
+	.flow-details {
+		display: grid;
+		grid-template-columns: max-content minmax(0, 1fr);
+		gap: 0.3rem 1rem;
+		margin: 0;
+	}
+
+	.flow-details :global(dt) {
+		color: var(--color-text-primary);
+	}
+
+	.flow-details :global(dd) {
+		margin: 0;
+		overflow-wrap: anywhere;
 	}
 </style>
