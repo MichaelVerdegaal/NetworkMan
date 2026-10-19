@@ -1,4 +1,5 @@
 import asyncio
+import http.client
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -7,6 +8,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.sse import EventSourceResponse, ServerSentEvent
+from loguru import logger
 from pydantic import AwareDatetime
 from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
@@ -19,9 +21,11 @@ from networkman.backend.capture import (
     get_interfaces,
 )
 from networkman.capture.ingest import is_group_address
+from networkman.config import MANUF_PATH
 from networkman.db import SessionFactory, get_session, init_db
 from networkman.db.models import Address, CaptureRun, Device, Flow
 from networkman.db.queries import query_get_devices, query_get_flows
+from networkman.enrich.vendor import download_manuf, load_vendor_table, lookup_vendor
 
 from .schemas import (
     CaptureRunSchema,
@@ -33,9 +37,22 @@ from .schemas import (
 )
 
 
+async def _download_vendor_table() -> None:
+    """Download the MAC vendor table when it is missing."""
+    if MANUF_PATH.exists():
+        return
+    try:
+        await asyncio.to_thread(download_manuf)
+    except (OSError, http.client.HTTPException, ValueError) as exc:
+        logger.warning(f"MAC vendors unavailable, vendor table download failed: {exc}")
+        return
+    # Requests during the download cached an empty table.
+    load_vendor_table.cache_clear()
+
+
 @asynccontextmanager
 async def lifespan(_application: FastAPI) -> AsyncGenerator[None]:
-    """Initialize database resources for the application lifespan.
+    """Initialize the database, the MAC vendor table and the capture manager.
 
     Args:
         _application: FastAPI application entering its lifespan.
@@ -44,12 +61,15 @@ async def lifespan(_application: FastAPI) -> AsyncGenerator[None]:
         None: Control while the application is running.
     """
     init_db()
+    # In the background, so the backend does not wait on a slow download.
+    vendor_task = asyncio.create_task(_download_vendor_table())
     capture_manager = CaptureManager()
     _application.state.capture = capture_manager
     capture_manager.interrupt_stale_runs()
     try:
         yield
     finally:
+        vendor_task.cancel()
         await capture_manager.stop()
 
 
@@ -303,6 +323,13 @@ def get_flows(
     return {"flows": flow_rows}
 
 
+def _device_schema(device: Device) -> DeviceSchema:
+    """Validate a device and add the vendor of its MAC."""
+    return DeviceSchema.model_validate(device).model_copy(
+        update={"vendor": lookup_vendor(device.mac_address, load_vendor_table())}
+    )
+
+
 @app.get("/devices")
 def get_devices(
     session: Annotated[Session, Depends(get_session)],
@@ -318,9 +345,7 @@ def get_devices(
         A response dictionary containing validated device records.
     """
     device_records: list[Device] = query_get_devices(session, mac=mac)
-    return {
-        "devices": [DeviceSchema.model_validate(record) for record in device_records]
-    }
+    return {"devices": [_device_schema(record) for record in device_records]}
 
 
 @app.patch("/devices/{mac}/name")
@@ -350,4 +375,4 @@ def update_device_name(
     device.name = normalized_name or None
     session.commit()
     session.refresh(device)
-    return DeviceSchema.model_validate(device)
+    return _device_schema(device)

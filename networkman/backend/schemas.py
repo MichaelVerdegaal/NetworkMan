@@ -89,6 +89,8 @@ class DeviceSchema(BaseModel):
 
     mac_address: str
     name: str | None = None
+    # Registered maker of the MAC prefix, or "Randomised MAC".
+    vendor: str | None = None
     ipv4_addresses: list[str]
     ipv6_addresses: list[str]
     first_seen: datetime
